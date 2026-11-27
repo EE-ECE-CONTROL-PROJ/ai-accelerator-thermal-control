@@ -101,7 +101,9 @@ Proposed addition for Role 4: `sensor_fault(t) -> None | ("bias", K) | ("stuck",
 ## 5. Order inside one time step
 dt = 0.1 s (team assumption). The plant uses forward Euler with the same dt.
 
-Today (`simulation.py`):
+Code: `simulator/loop.py` (shared simulator, Role 5, built from Wasem's loop; `role2_classical_control/simulation.py` now re-exports it).
+
+Without an observer or detector it runs exactly these steps, as Wasem's original loop did:
 ```
 1. measure    T_meas = Td                         (sampled BEFORE the plant moves)
 2. control    f_req = controller.update(T_ref, T_meas, dt)
@@ -109,7 +111,7 @@ Today (`simulation.py`):
 4. power      P = calculate_power(W(t), f_applied)
 5. plant      (Td, Th) = thermal_step(Td, Th, P, dt, rha(t))
 ```
-Proposed full loop once Roles 3 and 4 plug in (D-005):
+With an observer and detector plugged in (D-005; implemented, slots tested with fake modules):
 ```
 1. measure    T_meas = sensor.read(Td, t)
 2. estimate   x_hat = observer.update(T_meas, f_applied_prev, W(t), dt)
@@ -138,7 +140,7 @@ every run (Sami's (Role 6) plots and tables depend on these names):
 | `W` | – | workload |
 | `rha` | K/W | cooling resistance |
 
-To be added when Roles 3 and 4 plug in: `Td_hat`, `Th_hat` (°C), `residual` (K), `alarm` (bool).
+Also logged by the shared simulator: `Td_hat`, `Th_hat` (°C, NaN without an observer), `residual` (K, 0 without an observer), `alarm` (bool, latched).
 New keys may be added; existing keys are never renamed or removed without a decision.
 
 ## 7. Targets and evaluation (other roles)
@@ -151,9 +153,8 @@ New keys may be added; existing keys are never renamed or removed without a deci
 - Repo: https://github.com/wasembkriya/ai-accelerator-thermal-control (team repo, D-006 Proposed).
 - Python 3.11+, `pip install -r requirements.txt`, then `pytest` from the repo root runs every test.
 - CI: GitHub Actions runs `pytest` on every pull request (`.github/workflows/tests.yml`).
-- Layout today: one folder per role (`role1_thermal_model/`, `role2_classical_control/`, …) plus
-  `tests/` for Role 5 integration tests. Proposal for later (after M2): move the shared loop into
-  `simulator/` owned by Role 5, keep each role's modules in its folder.
+- Layout: one folder per role (`role1_thermal_model/`, `role2_classical_control/`, …), `simulator/`
+  for the shared loop and sensor (Role 5), and `tests/` for Role 5 integration tests.
 - Git rules: CONTRIBUTING.md.
 
 ## 9. Milestones

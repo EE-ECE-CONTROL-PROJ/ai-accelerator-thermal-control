@@ -19,7 +19,7 @@ from controllers import Controller, ConstantFrequency, ThresholdController
 from plant import F_MIN, F_MAX, TA, RHA
 from simulation import run_simulation
 
-# PROJECT_SPEC section 6: every run returns exactly these keys.
+# PROJECT_SPEC section 6: every run returns at least these keys (new keys may be added, D-008).
 LOG_KEYS = {"t", "Td", "Th", "T_meas", "e", "f_req", "f_applied", "P", "W", "rha"}
 
 ALL_SCENARIOS = [scenarios.s1_cold_start, scenarios.s2_burst,
@@ -75,7 +75,7 @@ def test_reset_makes_runs_repeatable(ctrl):
 
 def test_log_has_the_agreed_keys_and_lengths():
     log = run_simulation(ThresholdController(), scenarios.s1_cold_start())
-    assert set(log) == LOG_KEYS
+    assert LOG_KEYS <= set(log)                         # nothing renamed or removed
     n = len(log["t"])
     assert all(len(v) == n for v in log.values())
 
