@@ -1,6 +1,6 @@
 # STUDY_NOTES — concepts we use, in one place
 
-Living study sheet for the whole team. Read it before meetings and before the presentation. Add to it whenever you learn something new.
+Living study sheet for the whole team. Formatted version with figures: [STUDY_NOTES.pdf](STUDY_NOTES.pdf). This file is the plain-text copy. Read it before meetings and before the presentation. Add to it whenever you learn something new.
 Maintained by Wasem (Role 2). Last updated: 27 Nov 2026.
 
 **Labels used:** *[official]* course requirement · *[team]* agreed by the team · *[proposal]* not yet agreed · *[assumption]* illustrative value, not a real GPU · *[simulated]* output of our code.
@@ -18,6 +18,8 @@ $$T_{ref} \;\to\; \text{controller} \;\to\; f_{req} \;\to\; \text{saturation} \;
 - Error convention *[proposal]*: $e = T_{ref} - T_{meas}$. If $e > 0$ the chip is too cool, so increase $f$.
 - Units *[proposal]*: SI in code. Temperature in °C, temperature *differences* in K.
 
+*Intuition:* every block has one owner, but everyone must be able to explain every block. The arrows are the interfaces between roles; the saturation block's owner is still an open question.
+
 ---
 
 ## 2. Electrical analogy (the main way to think about the plant)
@@ -32,6 +34,8 @@ $$T_{ref} \;\to\; \text{controller} \;\to\; f_{req} \;\to\; \text{saturation} \;
 | Heat source (the chip) | Current source |
 
 In steady state the capacitors are "open", so only the resistors set the temperature: $T = T_a + P\cdot R_{total}$.
+
+*Intuition:* this is Ohm's law with K/W instead of Ω. A bigger thermal resistance means a bigger temperature rise for the same power. A capacitor slows the change but does not change the final value.
 
 ---
 
@@ -52,6 +56,8 @@ $$C_d\dot T_d = P_{heat} - \frac{T_d-T_h}{R_{dh}},\qquad C_h\dot T_h = \frac{T_d
 | $R_{dh}$ | 0.3 K/W |
 | $R_{ha}$ | 0.5 K/W normal, 0.7 K/W weak (cooling fault) |
 | $T_a$ | 25 °C |
+
+Each equation is Kirchhoff's current law at one node: heat in − heat out = heat stored in the capacitor.
 
 **Circuit picture:** a current source $P$ feeds node $T_d$. That node has $C_d$ to ground and $R_{dh}$ to node $T_h$. Node $T_h$ has $C_h$ to ground and $R_{ha}$ to ground.
 
@@ -109,6 +115,7 @@ One node: $C\dot T = P - (T-T_a)/R$, with the controller $P = K_p(T_{ref}-T)$, $
 - **Steady-state error:** a voltage divider between $R$ (to ambient) and $1/K_p$ (to $T_{ref}$):
 $$e_{ss} = \frac{T_{ref}-T_a}{1+K_pR}$$
   It is never zero for finite $K_p$. Higher gain gives a smaller error.
+- *Intuition:* for finite $K_p$ the node can never reach $T_{ref}$; it always sits between $T_a$ and $T_{ref}$. A higher gain means a smaller "resistor" to $T_{ref}$, which gives a smaller error and a faster loop.
 - **Faster loop:** the closed-loop time constant is $\tau_{cl} = \frac{RC}{1+K_pR}$. Two resistors in parallel discharge the capacitor faster.
 - **General form:** $e_{ss} = \frac{r}{1+K_pP(0)}$ for a step reference with unity feedback (type-0 plant). For the two-node plant, $P(0)=R_{dh}+R_{ha}$.
 - **Cooling fault:** if $R_{ha}$ rises, $P(0)$ rises and the P error *shrinks*. But the operating point and the actuator gain also move.
@@ -166,7 +173,7 @@ At $W=1$, $T_{ref}=75$ °C: $f^*\approx1.025$ GHz (normal cooling), $\approx0.89
 | S4 cooling fault | $R_{ha}$ steps up mid-run | Robustness, plant change, observer residual, fault detection |
 | S3 heavy → light → heavy | Workload drops, then returns | Recovery from saturation; optional |
 
-All controllers must use identical scenarios, initial conditions and limits.
+A fair comparison means identical scenarios, initial conditions and limits for every controller.
 
 ---
 

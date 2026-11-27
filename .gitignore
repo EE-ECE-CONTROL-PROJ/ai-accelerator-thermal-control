@@ -1,6 +1,7 @@
 # Course materials: TAU originals, team-only. Never commit them, even to a private repo, unless the team agrees.
 course-materials/
 *.pdf
+!docs/STUDY_NOTES.pdf
 
 # Python
 __pycache__/

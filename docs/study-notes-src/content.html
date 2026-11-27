@@ -1,0 +1,192 @@
+<header class="top">
+<div class="title">AI-Accelerator Thermal Control: Study Notes</div>
+<div class="sub">Introduction to Control Theory · Team bonus project · Tel Aviv University · Maintained by Wasem (Role 2) · Updated 27 Nov 2026</div>
+<div class="legend">
+<span class="lg"><span class="sw eqs">\(x=y\)</span> key equation</span>
+<span class="lg"><span class="sw addsw">intuition</span> the "why" behind it</span>
+<span class="lg"><span class="sw warnsw">watch out</span> common mistake</span>
+<span class="lg"><span class="sw notesw">note</span> side remark</span>
+<span class="lg"><span class="chip c-off">OFFICIAL</span><span class="chip c-team">TEAM</span><span class="chip c-prop">PROPOSAL</span><span class="chip c-ass">ASSUMPTION</span><span class="chip c-sim">SIMULATED</span> status of a value</span>
+</div>
+<p class="topnote">Learning notes, not report text. Staff can ask anyone about any block, so if you can't explain a line here in your own words, ask before the presentation. Plain-text source: <code>docs/STUDY_NOTES.md</code>.</p>
+<nav class="toc"><a href="#s1">1 Loop</a><a href="#s2">2 Analogy</a><a href="#s3">3 Plant</a><a href="#s4">4 Transfer function</a><a href="#s5">5 Actuator</a><a href="#s6">6 P controller</a><a href="#s7">7 Saturation</a><a href="#s8">8 Frequency limits</a><a href="#s9">9 Scenarios</a><a href="#s10">10 Terms</a><a href="#s11">11 Self-check</a></nav>
+</header>
+<main>
+
+<article class="item" id="s1"><header class="ih"><span class="num">1</span><h2>The loop at a glance</h2></header>
+<figure class="fig">{{LOOP}}<figcaption>One feedback loop: we choose the clock frequency, the workload is a disturbance we don't control.</figcaption></figure>
+<ul>
+<li><b>Actuator:</b> clock frequency \(f\). <b>Disturbance:</b> workload \(W\in[0,1]\). <b>Measured output:</b> die temperature.</li>
+<li><b>Error convention</b> <span class="chip c-prop">PROPOSAL</span>: \(e = T_{ref} - T_{meas}\). If \(e&gt;0\), the chip is too cool, so increase \(f\).</li>
+<li><b>Units</b> <span class="chip c-prop">PROPOSAL</span>: SI in code; temperature in °C, temperature <i>differences</i> in K.</li>
+</ul>
+<p class="add">Every block has one owner, but everyone must be able to explain every block. The arrows are the interfaces between roles; the saturation block's owner is still an open question.</p>
+</article>
+
+<article class="item" id="s2"><header class="ih"><span class="num">2</span><h2>Electrical analogy: the main way to think about the plant</h2></header>
+<table><thead><tr><th>Thermal</th><th>Electrical</th></tr></thead><tbody>
+<tr><td>Temperature \(T\) [°C]</td><td>Voltage</td></tr>
+<tr><td>Heat flow / power \(P\) [W]</td><td>Current</td></tr>
+<tr><td>Thermal resistance \(R_{th}\) [K/W]</td><td>Resistor</td></tr>
+<tr><td>Thermal capacitance \(C_{th}\) [J/K]</td><td>Capacitor</td></tr>
+<tr><td>Ambient \(T_a\)</td><td>Ground</td></tr>
+<tr><td>The chip dissipating power</td><td>Current source</td></tr>
+</tbody></table>
+<div class="eq">\[ T_{ss} = T_a + P\cdot R_{total} \]<div class="cap">steady state: capacitors are "open", only resistors matter</div></div>
+<p class="add">Ohm's law, with K/W instead of Ω: a bigger thermal resistance means a bigger temperature rise for the same power. A capacitor slows the change but does not change the final value.</p>
+</article>
+
+<article class="item" id="s3"><header class="ih"><span class="num">3</span><h2>The plant model (Role 1, Sharbel)</h2><span class="tag">role1_thermal_model/thermal_model.py</span></header>
+<h3>Power model <span class="chip c-ass">ASSUMPTION</span></h3>
+<div class="eq">\[ P_{heat} = \underbrace{P_{idle}}_{10\ \text{W}} + \underbrace{K}_{50\ \text{W}}\,W\left(\frac{f}{f_{ref}}\right)^{2},\qquad f_{ref}=1\ \text{GHz} \]</div>
+<h3>Two thermal nodes: die → heatsink → ambient</h3>
+<div class="two">
+<div>
+<div class="eq">\[ C_d\,\dot T_d = P_{heat} - \frac{T_d-T_h}{R_{dh}} \]</div>
+<div class="eq">\[ C_h\,\dot T_h = \frac{T_d-T_h}{R_{dh}} - \frac{T_h-T_a}{R_{ha}} \]</div>
+<p class="add">Each line is Kirchhoff's current law at one node: heat in − heat out = heat stored in the capacitor.</p>
+</div>
+<figure class="fig" style="margin-top:0">{{TWONODE}}<figcaption>The same equations as a circuit.</figcaption></figure>
+</div>
+<table><thead><tr><th>Parameter</th><th>Value <span class="chip c-ass">ASSUMPTION</span></th><th>Meaning</th></tr></thead><tbody>
+<tr><td>\(C_d\)</td><td>20 J/K</td><td>die heat capacity (small → fast)</td></tr>
+<tr><td>\(C_h\)</td><td>100 J/K</td><td>heatsink heat capacity (large → slow)</td></tr>
+<tr><td>\(R_{dh}\)</td><td>0.3 K/W</td><td>die → heatsink</td></tr>
+<tr><td>\(R_{ha}\)</td><td>0.5 K/W normal · 0.7 K/W weak</td><td>heatsink → air; rises in a cooling fault</td></tr>
+<tr><td>\(T_a\)</td><td>25 °C</td><td>ambient (constant)</td></tr>
+</tbody></table>
+<h3>State space</h3>
+<p>States are <b>deviations from ambient</b>: \(x=[T_d-T_a,\;T_h-T_a]^T\) [K], input \(u=P_{heat}\), output \(y=x_1\) (die only).</p>
+<div class="eq">\[ A=\begin{bmatrix}-\dfrac{1}{R_{dh}C_d} & \dfrac{1}{R_{dh}C_d}\\[8pt] \dfrac{1}{R_{dh}C_h} & -\dfrac{1}{C_h}\left(\dfrac{1}{R_{dh}}+\dfrac{1}{R_{ha}}\right)\end{bmatrix},\quad B=\begin{bmatrix}\dfrac{1}{C_d}\\[6pt]0\end{bmatrix},\quad C_y=\begin{bmatrix}1&0\end{bmatrix},\quad D=0 \]</div>
+<div class="warn"><span class="lbl">Watch out</span><br><code>thermal_step</code> returns <b>absolute °C</b>, but the state-space output \(y\) is <b>K above ambient</b>. Never compare \(y\) directly with 75 °C: use \(T_d = y + T_a\).</div>
+<div class="eq">\[ T_{d,ss} = T_a + P_{heat}\,(R_{dh}+R_{ha}) \]<div class="cap">W = 1, f = 1 GHz (P = 60 W): 73 °C normal, 85 °C weak <span class="chip c-sim">SIMULATED, matches formula</span></div></div>
+</article>
+
+<article class="item" id="s4"><header class="ih"><span class="num">4</span><h2>Transfer function: power → die temperature</h2></header>
+<p>Zero initial conditions are needed for a transfer function, which is why we use deviation variables. The thermal part is linear in \(P\), so no linearization is needed yet.</p>
+<ol>
+<li>Laplace both node equations:
+<div class="eq">\[ C_d\,s\,X_1 = P - \frac{X_1-X_2}{R_{dh}},\qquad C_h\,s\,X_2 = \frac{X_1-X_2}{R_{dh}} - \frac{X_2}{R_{ha}} \]</div></li>
+<li>From the second equation, \(X_2\) is a <b>voltage divider</b> of \(X_1\): \(R_{dh}\) against \(R_{ha}\parallel\frac{1}{sC_h}\).</li>
+<li>Substitute into the first equation and clear the fractions.</li>
+</ol>
+<div class="eq key">\[ P_T(s)=\frac{X_1(s)}{P_{heat}(s)}=\frac{R_{dh}R_{ha}C_h\,s + (R_{dh}+R_{ha})}{R_{dh}R_{ha}C_dC_h\,s^2 + \big(C_d(R_{dh}+R_{ha}) + R_{ha}C_h\big)s + 1}\quad\left[\tfrac{\text{K}}{\text{W}}\right] \]</div>
+<table><thead><tr><th></th><th>Normal (\(R_{ha}=0.5\))</th><th>Weak (\(R_{ha}=0.7\))</th></tr></thead><tbody>
+<tr><td>\(P_T(s)\)</td><td>\(\dfrac{15s+0.8}{300s^2+66s+1}\)</td><td>\(\dfrac{21s+1}{420s^2+90s+1}\)</td></tr>
+<tr><td>Poles (time constants)</td><td>−0.204 (4.9 s), −0.0164 (61 s)</td><td>−0.203 (4.9 s), −0.0118 (85 s)</td></tr>
+<tr><td>Zero</td><td>−0.0533</td><td>−0.0476</td></tr>
+</tbody></table>
+<div class="addbox"><span class="lbl">What the poles and zero mean</span>
+<ul>
+<li><b>Fast pole (≈5 s):</b> the small die heating against the heatsink.</li>
+<li><b>Slow pole (60–85 s):</b> the whole heatsink heating against the air. Weak cooling moves <i>only</i> this pole, which makes sense since \(R_{ha}\) is on the heatsink side.</li>
+<li><b>Zero</b> at \(s=-1/\big(C_h\,(R_{dh}\parallel R_{ha})\big)\): the heatsink capacitor as seen from the die. It sits between the two poles, so the response often looks close to first order.</li>
+</ul></div>
+<h3>Checks you can do yourself</h3>
+<ol>
+<li>\(P_T(0)=R_{dh}+R_{ha}\): two resistors in series.</li>
+<li>\(s\to\infty\): \(P_T(s)\approx \dfrac{1}{C_d\,s}\). At high frequency, only the die capacitor matters.</li>
+<li>The denominator roots equal <code>eig(A)</code>. <span class="chip c-sim">VERIFIED NUMERICALLY</span></li>
+</ol>
+<p class="note">Notation <span class="chip c-off">OFFICIAL, formula sheet</span>: the course writes \(P(s)\) for the plant and \(G(s)=P(s)C(s)\) or \(L(s)\) for the loop gain. We call the thermal plant \(P_T(s)\) so it doesn't clash with the power \(P\).</p>
+</article>
+
+<article class="item" id="s5"><header class="ih"><span class="num">5</span><h2>The actuator: frequency → power is nonlinear</h2></header>
+<p>Power depends on \(f^2\) and is multiplied by \(W\). Linearize around an operating point \((W_0,f_0)\):</p>
+<div class="eq">\[ \Delta P \approx \underbrace{\frac{2KW_0f_0}{f_{ref}^2}}_{\text{actuator gain [W/GHz]}}\Delta f\qquad\Longrightarrow\qquad \frac{\Delta T_d}{\Delta f}(s)\approx\frac{2KW_0f_0}{f_{ref}^2}\,P_T(s) \]</div>
+<p>At \(W_0=f_0=1\): actuator gain 100 W/GHz → DC gain 80 K/GHz under normal cooling.</p>
+<div class="addbox"><span class="lbl">Why this matters</span><br>The gain changes with the workload and the operating frequency (it is <b>zero at \(W=0\)</b>). A fixed P/PI gain therefore behaves differently at different loads. This is the motivation for <b>gain scheduling</b>.</div>
+<div class="warn"><span class="lbl">Watch out</span><br>Transfer functions, the final value theorem, root locus and Bode are valid only <b>near the operating point</b> and only while the actuator is <b>not saturated</b>.</div>
+</article>
+
+<article class="item" id="s6"><header class="ih"><span class="num">6</span><h2>P controller, one-node intuition</h2></header>
+<p>One node: \(C\dot T = P - (T-T_a)/R\), with the controller \(P = K_p\,(T_{ref}-T)\), \(K_p\) in W/K.</p>
+<div class="two">
+<figure class="fig" style="margin-top:0">{{PRES}}<figcaption>The P controller behaves like a resistor \(1/K_p\) tied to a source at \(T_{ref}\).</figcaption></figure>
+<div>
+<div class="eq">\[ e_{ss}=\frac{T_{ref}-T_a}{1+K_pR} \]<div class="cap">voltage divider between \(R\) and \(1/K_p\)</div></div>
+<div class="eq">\[ \tau_{cl}=\frac{RC}{1+K_pR} \]<div class="cap">two resistors in parallel discharge \(C\) faster</div></div>
+</div>
+</div>
+<p class="add">For finite \(K_p\) the node can never reach \(T_{ref}\): it always sits between \(T_a\) and \(T_{ref}\). A higher gain means a smaller "resistor" to \(T_{ref}\), which gives a smaller error and a faster loop.</p>
+<ul>
+<li><b>General form:</b> \(e_{ss}=\dfrac{r}{1+K_pP(0)}\) for a step reference, unity feedback, type-0 plant. Two-node plant: \(P(0)=R_{dh}+R_{ha}\).</li>
+<li><b>Cooling fault:</b> \(R_{ha}\uparrow\) gives \(P(0)\uparrow\), so the P error <i>shrinks</i>. But the operating point and the actuator gain also move, so that's not the whole story.</li>
+</ul>
+<div class="ask"><span class="lbl">Open question</span><br>Which circuit element acts as an <b>integrator</b>, so that a PI controller drives \(e_{ss}\to 0\)? <i>Answer it, then add it here.</i></div>
+</article>
+
+<article class="item" id="s7"><header class="ih"><span class="num">7</span><h2>Saturation, windup and anti-windup</h2></header>
+<div class="two">
+<figure class="fig" style="margin-top:0">{{SAT}}<figcaption>Saturation: linear in the middle, clipped at the limits.</figcaption></figure>
+<div>
+<div class="eq">\[ f_{applied}=\min\!\big(\max(f_{req},\,f_{min}),\,f_{max}\big) \]</div>
+<p>It is nonlinear: \(\text{sat}(2a)\neq 2\,\text{sat}(a)\) whenever the value is clipped.</p>
+</div>
+</div>
+<h3>Windup</h3>
+<p>While the actuator is clipped, the error doesn't go away, so the PI integrator keeps growing. When the error finally changes sign, the large stored integral holds the output at the limit too long. The result is <b>overshoot and slow recovery</b>.</p>
+<div class="warn"><span class="lbl">Watch out</span><br>If a limit is too tight (for example \(f_{max}\) below what the target needs), the actuator saturates <b>forever</b>: \(e\) never reaches 0 and the integral grows <b>without bound</b>.</div>
+<div class="addbox"><span class="lbl">Conditional clamping anti-windup</span> <span class="chip c-prop">PROPOSAL</span><br>Freeze the integrator <b>only</b> when integrating would push further into saturation:
+<div class="eq">\[ \big(f_{req}>f_{max}\ \text{and}\ e>0\big)\quad\text{or}\quad\big(f_{req}<f_{min}\ \text{and}\ e<0\big) \]</div>
+The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{req}\).</div>
+</article>
+
+<article class="item" id="s8"><header class="ih"><span class="num">8</span><h2>Actuator limits \(f_{min}\), \(f_{max}\)</h2><span class="tag">D-001 · Proposed</span></header>
+<p>Setting \(T_{d,ss}=T_{ref}\) gives the frequency that holds the die exactly at the target:</p>
+<div class="eq key">\[ f^{*}=f_{ref}\sqrt{\frac{\dfrac{T_{ref}-T_a}{R_{dh}+R_{ha}}-P_{idle}}{K\,W}} \]<div class="cap">W = 1, \(T_{ref}\) = 75 °C: \(f^*\approx\) 1.025 GHz normal, 0.894 GHz weak</div></div>
+<figure class="fig">{{TSS}}<figcaption>Steady-state die temperature at full workload (W = 1), computed from the steady-state formula with Role 1 parameters <span class="chip c-sim">COMPUTED</span>. Dots mark \(f^*\).</figcaption></figure>
+{{TSSTABLE}}
+<p><b>Proposal</b> <span class="chip c-prop">PROPOSAL</span> <span class="chip c-ass">ILLUSTRATIVE</span>: \(\;f_{min}=0.5\ \text{GHz},\quad f_{max}=1.3\ \text{GHz}\)</p>
+<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+<tr><td>Can we reach 75 °C (normal)?</td><td>Yes: \(f_{max}\) is 27% above \(f^*\)</td></tr>
+<tr><td>Is control needed?</td><td>Open loop at \(f_{max}\), W = 1: 100.6 °C normal, 119.5 °C weak, so the chip must throttle</td></tr>
+<tr><td>Light load</td><td>Below W ≈ 0.62 the chip runs flat out at \(f_{max}\) and stays under 75 °C</td></tr>
+<tr><td>Weak cooling (S4)</td><td>\(f^*\) = 0.894 GHz is inside the range</td></tr>
+<tr><td>Worst fault frequency alone can handle</td><td>75 °C held at \(f_{min}\), W = 1, up to \(R_{ha}\approx\) 1.92 K/W</td></tr>
+<tr><td>Real-world sense</td><td>Real GPUs boost above the clock they can sustain, then throttle (H100 SXM5: 1590 MHz base, 1980 MHz boost, ratio ≈ 1.25, TechPowerUp GPU database). Our \(f_{max}/f^*\approx\) 1.27 mimics that. Absolute GHz values are <b>not</b> comparable to our normalized model.</td></tr>
+</tbody></table>
+<div class="addbox"><span class="lbl">Why not other values</span>
+<ul>
+<li>\(f_{max}\le 1.0\) GHz: never reaches 75 °C, so the controller saturates forever.</li>
+<li>\(f_{max}\ge 1.5\) GHz: saturation becomes rare, and running at \(f_{max}\) reaches an unrealistic 123 °C or more.</li>
+<li>\(f_{min}=0.7\) GHz: only faults with \(R_{ha}&lt;1.15\) K/W can be handled.</li>
+<li>\(f_{min}\approx 0\): lower saturation would almost never happen.</li>
+</ul></div>
+<p class="note">With these limits, S4 at \(R_{ha}=0.7\) does not hold the frequency at \(f_{min}\) in steady state. Saturation at \(f_{min}\) happens only during transients or for a fault with \(R_{ha}&gt;1.92\) K/W. WORKLOAD_SCENARIOS.md needs an update or a severe-fault variant.</p>
+</article>
+
+<article class="item" id="s9"><header class="ih"><span class="num">9</span><h2>Scenarios and what each one shows</h2><span class="tag">Proposal</span></header>
+<table><thead><tr><th>Scenario</th><th>What happens</th><th>What it shows</th></tr></thead><tbody>
+<tr><td><b>S2</b> heavy + burst</td><td>Step in \(W\)</td><td>Disturbance rejection; P leaves an error, PI removes it</td></tr>
+<tr><td><b>S1</b> cold start</td><td>Start at \(T_a\), full load</td><td>Saturation at \(f_{max}\) during warm-up; windup and overshoot; anti-windup</td></tr>
+<tr><td><b>S4</b> cooling fault</td><td>\(R_{ha}\) steps up mid-run</td><td>Robustness, plant change, observer residual, fault detection</td></tr>
+<tr><td><b>S3</b> heavy → light → heavy</td><td>Workload drops, then returns</td><td>Recovery from saturation (optional)</td></tr>
+</tbody></table>
+<p class="add">A fair comparison means identical scenarios, initial conditions and limits for every controller.</p>
+</article>
+
+<article class="item" id="s10"><header class="ih"><span class="num">10</span><h2>Hebrew ↔ English terms</h2></header>
+<table><thead><tr><th>English</th><th style="text-align:right" dir="rtl">עברית</th><th>English</th><th style="text-align:right" dir="rtl">עברית</th></tr></thead><tbody>
+<tr><td>Transfer function</td><td dir="rtl">תמסורת</td><td>State space</td><td dir="rtl">מרחב המצב</td></tr>
+<tr><td>Steady-state error</td><td dir="rtl">שגיאה במצב מתמיד</td><td>Observability</td><td dir="rtl">אובסרבביליות</td></tr>
+<tr><td>Pole / zero</td><td dir="rtl">קוטב / אפס</td><td>Controllability</td><td dir="rtl">קונטרולביליות</td></tr>
+<tr><td>Disturbance</td><td dir="rtl">הפרעה</td><td>Stabilizability</td><td dir="rtl">סטבלזבליות</td></tr>
+<tr><td>Root locus</td><td dir="rtl">דיאגרמת Root Locus</td><td>Detectability</td><td dir="rtl">דטקטביליות</td></tr>
+<tr><td>Gain / phase margin</td><td dir="rtl">שולי הגבר / פאזה</td><td>Observer / estimator</td><td dir="rtl">משערך</td></tr>
+</tbody></table>
+</article>
+
+<article class="item" id="s11"><header class="ih"><span class="num">11</span><h2>Self-check: answer out loud, without notes</h2></header>
+<ol class="qs">
+<li>Why does a P controller leave a steady-state error? Draw the circuit.</li>
+<li>What happens to that error when cooling weakens? Why isn't that the full story?</li>
+<li>What do the two poles of \(P_T(s)\) represent physically? Why does weak cooling move only one of them?</li>
+<li>Why is the \(f\to T\) gain not constant? What does that mean for a fixed-gain PI?</li>
+<li>What is windup? Why does it need saturation to happen? When exactly does the integrator freeze?</li>
+<li>Why does the observer get \(f_{applied}\) and not \(f_{req}\)?</li>
+<li>Why are 0.5 and 1.3 GHz reasonable limits? What breaks if \(f_{max}=1.0\) GHz?</li>
+<li>When are the final value theorem and Bode margins <i>not</i> valid in our project?</li>
+</ol>
+</article>
+</main>
