@@ -33,10 +33,8 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
 - Decision and rationale: measure → estimate → detect → control → saturate → power → plant (PROJECT_SPEC §5). The order sets the effective delay in the loop, so it is a control decision, not just a coding one.
 
-## D-006 — This repo is the team repo
-- Status: Proposed
-- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
-- Decision and rationale: keep working in wasembkriya/ai-accelerator-thermal-control (resolves the TEAM_STATUS open item). It already holds the docs and Role 1–2 code.
+## D-006 — This repo is the team repo (DONE)
+outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus CONTRIBUTING and PROJECT_SPEC links fixed.
 
 ## D-007 — Git workflow and CI
 - Status: Proposed
