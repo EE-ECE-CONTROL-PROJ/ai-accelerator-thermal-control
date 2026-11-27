@@ -1,29 +1,76 @@
 <header class="top">
-<div class="title">AI-Accelerator Thermal Control: Study Notes</div>
-<div class="sub">Introduction to Control Theory · Team bonus project · Tel Aviv University · Maintained by Wasem (Role 2) · Updated 27 Nov 2026</div>
+<div class="title">Keeping an AI Chip Cool: Feedback Control of a Virtual GPU</div>
+<div class="sub">Study notes for the team project "Adaptive AI-Accelerator Power &amp; Thermal Management with Fault Detection" · Introduction to Control Theory · Tel Aviv University, semester A 2026–27</div>
+<div class="sub" style="font-size:14px;margin-top:6px">Written and maintained by Wasem Bkriya (Role 2, classical control) for the six-person project team · Version of 27 Nov 2026 · Work in progress</div>
+
+<div class="about">
+<h3 style="margin-top:4px">About this booklet</h3>
+<p><b>Who it is for.</b> Anyone who wants to understand the project without access to the team's code or files: a teammate, a course staff member, or a reader who has never heard of it. It assumes only <b>basic control theory</b>: transfer functions, poles, block diagrams, steady-state error. Every other term is defined where it first appears, and in Appendix A.</p>
+<p><b>What it is.</b> Learning notes that explain what we built, why, and how each design choice was made. It is <b>not</b> the project report, and it is unfinished: the P controller is complete, PI and the later parts are still to come.</p>
+<p><b>How to read it.</b> Part I explains the problem. Part II builds a mathematical model of the chip. Part III designs a controller for it, step by step. Part IV lists what is assumed and what comes next. If you only have ten minutes, read sections 1, 2 and the summary at the end of section 11.</p>
+</div>
+
 <div class="legend">
 <span class="lg"><span class="sw eqs">\(x=y\)</span> key equation</span>
 <span class="lg"><span class="sw addsw">intuition</span> the "why" behind it</span>
 <span class="lg"><span class="sw warnsw">watch out</span> common mistake</span>
 <span class="lg"><span class="sw notesw">note</span> side remark</span>
-<span class="lg"><span class="chip c-off">OFFICIAL</span><span class="chip c-team">TEAM</span><span class="chip c-prop">PROPOSAL</span><span class="chip c-ass">ASSUMPTION</span><span class="chip c-sim">SIMULATED</span> status of a value</span>
 </div>
-<p class="topnote">Learning notes, not report text. Staff can ask anyone about any block, so if you can't explain a line here in your own words, ask before the presentation. Plain-text source: <code>docs/STUDY_NOTES.md</code>.</p>
-<nav class="toc"><a href="#s1">1 Loop</a><a href="#s2">2 Analogy</a><a href="#s3">3 Plant</a><a href="#s4">4 Transfer function</a><a href="#s5">5 Actuator</a><a href="#s6">6 P controller</a><a href="#s7">7 Saturation</a><a href="#s8">8 Frequency limits</a><a href="#s9">9 Scenarios</a><a href="#s10">10 Terms</a><a href="#s11">11 Self-check</a></nav>
+<div class="legend" style="margin-top:8px">
+<span class="lg"><b>Status of every number:</b></span>
+<span class="lg"><span class="chip c-off">OFFICIAL</span> course requirement or course material</span>
+<span class="lg"><span class="chip c-team">TEAM</span> decided by the team</span>
+<span class="lg"><span class="chip c-prop">PROPOSAL</span> suggested, not yet agreed</span>
+<span class="lg"><span class="chip c-ass">ASSUMPTION</span> illustrative value, not a real GPU</span>
+<span class="lg"><span class="chip c-sim">SIMULATED</span> output of our simulation, not a measurement</span>
+</div>
+
+<nav class="contents">
+<div><b>Part I · The problem</b><br>1 What this project is about<br>2 The control loop at a glance</div>
+<div><b>Part II · The model</b><br>3 Electrical analogy<br>4 The plant: power and heat<br>5 Transfer function<br>6 The actuator is nonlinear</div>
+<div><b>Part III · Control</b><br>7 P control, intuition<br>8 Saturation and windup<br>9 Frequency limits<br>10 Test scenarios<br>11 Designing the P controller</div>
+<div><b>Part IV · Status</b><br>12 Assumptions and open decisions<br>13 What comes next<br><b>Appendices</b><br>A Terms and abbreviations<br>B Self-check questions<br>C Sources</div>
+</nav>
 </header>
 <main>
 
-<article class="item" id="s1"><header class="ih"><span class="num">1</span><h2>The loop at a glance</h2></header>
+<div class="part">Part I · The problem</div>
+
+<article class="item" id="s1"><header class="ih"><span class="num">1</span><h2>What this project is about</h2></header>
+<h3>The problem</h3>
+<p>An <b>AI accelerator</b> (for example a GPU, graphics processing unit) is a chip that runs neural-network computations. It turns almost all of its electrical power into heat. If the chip runs too hot it ages faster and can fail, so real chips <b>throttle</b>: they lower their clock frequency when they get hot. Lower frequency means less power and less heat, but also less computation per second.</p>
+<p>Throttling is a feedback-control problem: <b>measure</b> the temperature, <b>compare</b> it with a target, and <b>adjust</b> the frequency. Doing it well means staying close to the target without wasting performance, reacting quickly when the workload changes, and coping when the cooling degrades.</p>
+<h3>What we do</h3>
+<ul>
+<li>We build a <b>virtual GPU</b>: a simulation in Python of how a chip's power and temperature behave. There is no physical chip and no real AI model; the numbers are illustrative.</li>
+<li>We regulate the <b>die temperature</b> (the temperature of the silicon itself) to a target of <b>75 °C</b> <span class="chip c-team">TEAM ASSUMPTION</span> by adjusting the <b>clock frequency</b>. Changing frequency (and, in real chips, voltage) to control power is called <b>DVFS</b>, dynamic voltage and frequency scaling.</li>
+<li>We compare <b>classical controllers</b> (threshold, P, PI) with <b>state-space</b> designs (state feedback with an observer, which estimates temperatures we can't measure).</li>
+<li>Later, we <b>detect faults</b>: a degraded cooler or a faulty temperature sensor.</li>
+</ul>
+<h3>The course context</h3>
+<p>This is the optional team bonus project of the TAU course "Introduction to Control Theory" <span class="chip c-off">OFFICIAL</span>. Teams of 5–6 students choose their own topic, present for 7–10 minutes, and answer staff questions on the reasoning behind the model, analysis and simulations. Projects mostly produced by language models that the team cannot defend receive a zero. That is why these notes explain the <i>why</i> of every step.</p>
+<h3>The team</h3>
+<table><thead><tr><th>Role</th><th>Workstream</th><th>Owner</th></tr></thead><tbody>
+<tr><td>1</td><td>Semiconductor and thermal modeling (the virtual GPU)</td><td>Sharbel</td></tr>
+<tr><td>2</td><td>Classical control: threshold, P, PI</td><td>Wasem</td></tr>
+<tr><td>3</td><td>State-space control: observer, state feedback</td><td>Ewan</td></tr>
+<tr><td>4</td><td>Fault detection and reliability</td><td>Rawi</td></tr>
+<tr><td>5</td><td>Software and simulation integration</td><td>Emad</td></tr>
+<tr><td>6</td><td>Validation and performance</td><td>Sami</td></tr>
+</tbody></table>
+</article>
+
+<article class="item" id="s2"><header class="ih"><span class="num">2</span><h2>The control loop at a glance</h2></header>
 <figure class="fig">{{LOOP}}<figcaption>One feedback loop: we choose the clock frequency, the workload is a disturbance we don't control.</figcaption></figure>
 <ul>
 <li><b>Actuator:</b> clock frequency \(f\). <b>Disturbance:</b> workload \(W\in[0,1]\). <b>Measured output:</b> die temperature.</li>
 <li><b>Error convention</b> <span class="chip c-prop">PROPOSAL</span>: \(e = T_{ref} - T_{meas}\). If \(e&gt;0\), the chip is too cool, so increase \(f\).</li>
 <li><b>Units</b> <span class="chip c-prop">PROPOSAL</span>: SI in code; temperature in °C, temperature <i>differences</i> in K.</li>
 </ul>
-<p class="add">Every block has one owner, but everyone must be able to explain every block. The arrows are the interfaces between roles; the saturation block's owner is still an open question.</p>
+<p class="add">Read the diagram left to right: the controller compares the target with the measured temperature, picks a frequency, the hardware clips it to its allowed range, the chip turns it into heat, and the heat raises the temperature. The workload enters from outside. Each block belongs to one team role (section 1), and the arrows are the interfaces between roles.</p>
 </article>
-
-<article class="item" id="s2"><header class="ih"><span class="num">2</span><h2>Electrical analogy: the main way to think about the plant</h2></header>
+<div class="part">Part II · The model</div>
+<article class="item" id="s3"><header class="ih"><span class="num">3</span><h2>Electrical analogy: the main way to think about the plant</h2></header>
 <table><thead><tr><th>Thermal</th><th>Electrical</th></tr></thead><tbody>
 <tr><td>Temperature \(T\) [°C]</td><td>Voltage</td></tr>
 <tr><td>Heat flow / power \(P\) [W]</td><td>Current</td></tr>
@@ -34,11 +81,11 @@
 </tbody></table>
 <div class="eq">\[ T_{ss} = T_a + P\cdot R_{total} \]<div class="cap">steady state: capacitors are "open", only resistors matter</div></div>
 <p class="add">Ohm's law, with K/W instead of Ω: a bigger thermal resistance means a bigger temperature rise for the same power. A capacitor slows the change but does not change the final value.</p>
-</article>
-
-<article class="item" id="s3"><header class="ih"><span class="num">3</span><h2>The plant model (Role 1, Sharbel)</h2><span class="tag">role1_thermal_model/thermal_model.py</span></header>
+</article><article class="item" id="s4"><header class="ih"><span class="num">4</span><h2>The plant: power and heat</h2><span class="tag">Model by Role 1</span></header>
 <h3>Power model <span class="chip c-ass">ASSUMPTION</span></h3>
 <div class="eq">\[ P_{heat} = \underbrace{P_{idle}}_{10\ \text{W}} + \underbrace{K}_{50\ \text{W}}\,W\left(\frac{f}{f_{ref}}\right)^{2},\qquad f_{ref}=1\ \text{GHz} \]</div>
+<p><b>Where it comes from.</b> In a CMOS chip, dynamic power is the energy spent switching transistors: \(P_{dyn}=\alpha\,C_{eff}V^2f\), where \(\alpha\) is the fraction of the chip that switches each clock cycle (activity), \(C_{eff}\) the switched capacitance, \(V\) the supply voltage and \(f\) the clock frequency. In our model the <b>workload</b> \(W\) plays the role of \(\alpha\): more work, more switching. \(P_{idle}\) stands for power drawn even with no work (leakage, always-on circuits).</p>
+<p class="add">Why \(f^2\)? With fixed voltage, \(P\propto f\). In real DVFS the voltage is lowered together with the frequency, roughly \(V\propto f\), giving \(P\propto f^3\). The \(f^2\) here is in between: a simplifying assumption of the model. What matters for control is that power grows faster than linearly with frequency.</p>
 <h3>Two thermal nodes: die → heatsink → ambient</h3>
 <div class="two">
 <div>
@@ -58,11 +105,9 @@
 <h3>State space</h3>
 <p>States are <b>deviations from ambient</b>: \(x=[T_d-T_a,\;T_h-T_a]^T\) [K], input \(u=P_{heat}\), output \(y=x_1\) (die only).</p>
 <div class="eq">\[ A=\begin{bmatrix}-\dfrac{1}{R_{dh}C_d} & \dfrac{1}{R_{dh}C_d}\\[8pt] \dfrac{1}{R_{dh}C_h} & -\dfrac{1}{C_h}\left(\dfrac{1}{R_{dh}}+\dfrac{1}{R_{ha}}\right)\end{bmatrix},\quad B=\begin{bmatrix}\dfrac{1}{C_d}\\[6pt]0\end{bmatrix},\quad C_y=\begin{bmatrix}1&0\end{bmatrix},\quad D=0 \]</div>
-<div class="warn"><span class="lbl">Watch out</span><br><code>thermal_step</code> returns <b>absolute °C</b>, but the state-space output \(y\) is <b>K above ambient</b>. Never compare \(y\) directly with 75 °C: use \(T_d = y + T_a\).</div>
+<div class="warn"><span class="lbl">Watch out</span><br>The simulation reports temperatures in <b>absolute °C</b>, but the state-space output \(y\) is in <b>K above ambient</b>. Never compare \(y\) directly with 75 °C: use \(T_d = y + T_a\).</div>
 <div class="eq">\[ T_{d,ss} = T_a + P_{heat}\,(R_{dh}+R_{ha}) \]<div class="cap">W = 1, f = 1 GHz (P = 60 W): 73 °C normal, 85 °C weak <span class="chip c-sim">SIMULATED, matches formula</span></div></div>
-</article>
-
-<article class="item" id="s4"><header class="ih"><span class="num">4</span><h2>Transfer function: power → die temperature</h2></header>
+</article><article class="item" id="s5"><header class="ih"><span class="num">5</span><h2>Transfer function: power → die temperature</h2></header>
 <p>Zero initial conditions are needed for a transfer function, which is why we use deviation variables. The thermal part is linear in \(P\), so no linearization is needed yet.</p>
 <ol>
 <li>Laplace both node equations:
@@ -89,17 +134,15 @@
 <li>The denominator roots equal <code>eig(A)</code>. <span class="chip c-sim">VERIFIED NUMERICALLY</span></li>
 </ol>
 <p class="note">Notation <span class="chip c-off">OFFICIAL, formula sheet</span>: the course writes \(P(s)\) for the plant and \(G(s)=P(s)C(s)\) or \(L(s)\) for the loop gain. We call the thermal plant \(P_T(s)\) so it doesn't clash with the power \(P\).</p>
-</article>
-
-<article class="item" id="s5"><header class="ih"><span class="num">5</span><h2>The actuator: frequency → power is nonlinear</h2></header>
+</article><article class="item" id="s6"><header class="ih"><span class="num">6</span><h2>The actuator: frequency → power is nonlinear</h2></header>
 <p>Power depends on \(f^2\) and is multiplied by \(W\). Linearize around an operating point \((W_0,f_0)\):</p>
 <div class="eq">\[ \Delta P \approx \underbrace{\frac{2KW_0f_0}{f_{ref}^2}}_{\text{actuator gain [W/GHz]}}\Delta f\qquad\Longrightarrow\qquad \frac{\Delta T_d}{\Delta f}(s)\approx\frac{2KW_0f_0}{f_{ref}^2}\,P_T(s) \]</div>
 <p>At \(W_0=f_0=1\): actuator gain 100 W/GHz → DC gain 80 K/GHz under normal cooling.</p>
 <div class="addbox"><span class="lbl">Why this matters</span><br>The gain changes with the workload and the operating frequency (it is <b>zero at \(W=0\)</b>). A fixed P/PI gain therefore behaves differently at different loads. This is the motivation for <b>gain scheduling</b>.</div>
 <div class="warn"><span class="lbl">Watch out</span><br>Transfer functions, the final value theorem, root locus and Bode are valid only <b>near the operating point</b> and only while the actuator is <b>not saturated</b>.</div>
 </article>
-
-<article class="item" id="s6"><header class="ih"><span class="num">6</span><h2>P controller, one-node intuition</h2></header>
+<div class="part">Part III · Control</div>
+<article class="item" id="s7"><header class="ih"><span class="num">7</span><h2>P controller, one-node intuition</h2></header>
 <p>One node: \(C\dot T = P - (T-T_a)/R\), with the controller \(P = K_p\,(T_{ref}-T)\), \(K_p\) in W/K.</p>
 <div class="two">
 <figure class="fig" style="margin-top:0">{{PRES}}<figcaption>The P controller behaves like a resistor \(1/K_p\) tied to a source at \(T_{ref}\).</figcaption></figure>
@@ -114,9 +157,7 @@
 <li><b>Cooling fault:</b> \(R_{ha}\uparrow\) gives \(P(0)\uparrow\), so the P error <i>shrinks</i>. But the operating point and the actuator gain also move, so that's not the whole story.</li>
 </ul>
 <div class="ask"><span class="lbl">Open question</span><br>Which circuit element acts as an <b>integrator</b>, so that a PI controller drives \(e_{ss}\to 0\)? <i>Answer it, then add it here.</i></div>
-</article>
-
-<article class="item" id="s7"><header class="ih"><span class="num">7</span><h2>Saturation, windup and anti-windup</h2></header>
+</article><article class="item" id="s8"><header class="ih"><span class="num">8</span><h2>Saturation, windup and anti-windup</h2></header>
 <div class="two">
 <figure class="fig" style="margin-top:0">{{SAT}}<figcaption>Saturation: linear in the middle, clipped at the limits.</figcaption></figure>
 <div>
@@ -130,9 +171,7 @@
 <div class="addbox"><span class="lbl">Conditional clamping anti-windup</span> <span class="chip c-prop">PROPOSAL</span><br>Freeze the integrator <b>only</b> when integrating would push further into saturation:
 <div class="eq">\[ \big(f_{req}>f_{max}\ \text{and}\ e>0\big)\quad\text{or}\quad\big(f_{req}<f_{min}\ \text{and}\ e<0\big) \]</div>
 The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{req}\).</div>
-</article>
-
-<article class="item" id="s8"><header class="ih"><span class="num">8</span><h2>Actuator limits \(f_{min}\), \(f_{max}\)</h2><span class="tag">D-001 · Proposed</span></header>
+</article><article class="item" id="s9"><header class="ih"><span class="num">9</span><h2>Actuator limits \(f_{min}\), \(f_{max}\)</h2><span class="tag">Proposal</span></header>
 <p>Setting \(T_{d,ss}=T_{ref}\) gives the frequency that holds the die exactly at the target:</p>
 <div class="eq key">\[ f^{*}=f_{ref}\sqrt{\frac{\dfrac{T_{ref}-T_a}{R_{dh}+R_{ha}}-P_{idle}}{K\,W}} \]<div class="cap">W = 1, \(T_{ref}\) = 75 °C: \(f^*\approx\) 1.025 GHz normal, 0.894 GHz weak</div></div>
 <figure class="fig">{{TSS}}<figcaption>Steady-state die temperature at full workload (W = 1), computed from the steady-state formula with Role 1 parameters <span class="chip c-sim">COMPUTED</span>. Dots mark \(f^*\).</figcaption></figure>
@@ -153,10 +192,9 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <li>\(f_{min}=0.7\) GHz: only faults with \(R_{ha}&lt;1.15\) K/W can be handled.</li>
 <li>\(f_{min}\approx 0\): lower saturation would almost never happen.</li>
 </ul></div>
-<p class="note">With these limits, S4 at \(R_{ha}=0.7\) does not hold the frequency at \(f_{min}\) in steady state. Saturation at \(f_{min}\) happens only during transients or for a fault with \(R_{ha}&gt;1.92\) K/W. WORKLOAD_SCENARIOS.md needs an update or a severe-fault variant.</p>
-</article>
-
-<article class="item" id="s9"><header class="ih"><span class="num">9</span><h2>Scenarios and what each one shows</h2><span class="tag">Proposal</span></header>
+<p class="note">With these limits, S4 at \(R_{ha}=0.7\) does not hold the frequency at \(f_{min}\) in steady state. Saturation at \(f_{min}\) happens only during transients or for a fault with \(R_{ha}&gt;1.92\) K/W. The scenario list (section 10) needs a severe-fault variant to show that.</p>
+</article><article class="item" id="s10"><header class="ih"><span class="num">10</span><h2>Scenarios and what each one shows</h2><span class="tag">Proposal</span></header>
+<p>A controller is judged by how it reacts to <b>changes</b>, not by a constant load. These four test cases are used for every controller, with the same initial conditions and limits. The exact numbers (workload levels, event times, fault size) are placeholders <span class="chip c-ass">ASSUMPTION</span>: S2 is \(W\) 0.8 → 1.0 at t = 1000 s; S4 is \(R_{ha}\) 0.5 → 0.7 K/W at t = 1000 s with \(W=1\).</p>
 <table><thead><tr><th>Scenario</th><th>What happens</th><th>What it shows</th></tr></thead><tbody>
 <tr><td><b>S2</b> heavy + burst</td><td>Step in \(W\)</td><td>Disturbance rejection; P leaves an error, PI removes it</td></tr>
 <tr><td><b>S1</b> cold start</td><td>Start at \(T_a\), full load</td><td>Saturation at \(f_{max}\) during warm-up; windup and overshoot; anti-windup</td></tr>
@@ -164,9 +202,190 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <tr><td><b>S3</b> heavy → light → heavy</td><td>Workload drops, then returns</td><td>Recovery from saturation (optional)</td></tr>
 </tbody></table>
 <p class="add">A fair comparison means identical scenarios, initial conditions and limits for every controller.</p>
+</article><article class="item" id="s11"><header class="ih"><span class="num">11</span><h2>Designing the P controller (scenario S2)</h2><span class="tag">Design steps 1–5 · Kp = 0.5</span></header>
+<p>Goal: a linear loop around the S2 operating point, so we can use Routh and the final value theorem. Operating point <span class="chip c-ass">ASSUMPTION</span>: \(W_0=0.8\) (S2 placeholder), normal cooling, \(T_{ref}=75\) °C.</p>
+
+<div class="gloss"><h3>Symbols and terms used in this section</h3>
+<table class="breakable">
+<thead><tr><th>Symbol / term</th><th>Meaning</th><th>Unit</th></tr></thead>
+<tbody>
+<tr><td>\(W\)</td><td><b>Workload</b>: how busy the GPU is (0 = idle, 1 = full load). An outside input we don't control, so it's a <b>disturbance</b>. In the power model it plays the role of the CMOS activity factor \(\alpha\).</td><td>– (0…1)</td></tr>
+<tr><td>\(W_0\)</td><td>Workload at the <b>operating point</b> (S2 placeholder: 0.8)</td><td>–</td></tr>
+<tr><td>\(\Delta W\)</td><td>Change of workload from \(W_0\) (S2 burst: +0.2)</td><td>–</td></tr>
+<tr><td>\(f,\ f_0,\ \Delta f\)</td><td>Clock frequency; its value at the operating point; its deviation from \(f_0\). \(f\) is our <b>actuator</b>.</td><td>GHz</td></tr>
+<tr><td>\(P,\ P_0,\ \Delta P\)</td><td>Heat power of the chip; at the operating point; deviation</td><td>W</td></tr>
+<tr><td>\(T_d,\ \Delta T_d\)</td><td>Die temperature; its deviation from 75 °C</td><td>°C; K</td></tr>
+<tr><td>Operating point</td><td>A steady state we design around: \((W_0, f_0)\) gives exactly \(T_d=T_{ref}\). All deviations are zero there.</td><td></td></tr>
+<tr><td>Deviation variable (Δ)</td><td>Signal minus its operating-point value. Needed so that initial conditions are zero and the model is linear.</td><td></td></tr>
+<tr><td>Linearization</td><td>First-order Taylor approximation of a nonlinear function around the operating point (like a small-signal model). Valid for small deviations.</td><td></td></tr>
+<tr><td>\(g=\partial P/\partial f\)</td><td><b>Actuator gain</b>: extra heat per extra GHz, at the operating point. "How strongly the controller can push the temperature."</td><td>W/GHz</td></tr>
+<tr><td>\(d=\partial P/\partial W\)</td><td><b>Disturbance gain</b>: extra heat per unit of extra workload, at the operating point. "How strongly the workload pushes the temperature."</td><td>W</td></tr>
+<tr><td>\(P_T(s)\)</td><td><b>Thermal plant</b> transfer function, heat power → die temperature (section 5)</td><td>K/W</td></tr>
+<tr><td>\(P_T(0)\)</td><td>DC gain of the thermal plant: \(R_{dh}+R_{ha}\) = 0.8 K/W (normal cooling)</td><td>K/W</td></tr>
+<tr><td>\(K_p\)</td><td><b>Proportional gain</b> of the controller: \(\Delta f = K_p\,e\)</td><td>GHz/K</td></tr>
+<tr><td>\(e,\ e_{ss}\)</td><td>Error \(T_{ref}-T_{meas}\); its <b>steady-state</b> value (\(t\to\infty\))</td><td>K</td></tr>
+<tr><td>\(L(s)\)</td><td><b>Loop gain</b> (open-loop transfer function): product of all blocks around the loop</td><td>–</td></tr>
+<tr><td>Characteristic polynomial</td><td>Numerator of \(1+L(s)\) after clearing fractions. Its roots are the <b>closed-loop poles</b>.</td><td></td></tr>
+<tr><td>Routh criterion</td><td>Counts right-half-plane roots of a polynomial from the sign changes in the first column of the Routh table, without solving it</td><td></td></tr>
+<tr><td>Final value theorem (FVT)</td><td>\(\lim_{t\to\infty}e(t)=\lim_{s\to0}s\,E(s)\). Valid only if the closed loop is stable.</td><td></td></tr>
+</tbody></table></div>
+
+<h3>Step 1.1: operating frequency \(f_0\)</h3>
+<p><b>Where it comes from:</b> in steady state the capacitors carry no heat, so \(T_d = T_a + (R_{dh}+R_{ha})\,P\) (section 4). Set \(T_d=T_{ref}\) and solve for the power needed, then solve the power model (section 4) for \(f\).</p>
+<div class="eq">\[ P_0=\frac{T_{ref}-T_a}{R_{dh}+R_{ha}}=\frac{75-25}{0.3+0.5}=62.5\ \text{W} \]</div>
+<div class="eq">\[ P_0=P_{idle}+K\,W_0\left(\frac{f_0}{f_{ref}}\right)^2\;\Rightarrow\; f_0=f_{ref}\sqrt{\frac{P_0-P_{idle}}{K\,W_0}}=\sqrt{\frac{62.5-10}{50\cdot0.8}}\approx 1.146\ \text{GHz} \]</div>
+<p class="add">\(f_0\) is inside \([0.5,\,1.3]\) GHz, so the controller can hold this point without saturating. In the controller \(f_{req}=f_0+K_p e\), the term \(f_0\) is the frequency that would hold 75 °C on its own at \(W_0\); the P term only corrects deviations.</p>
+
+<h3>Step 1.2: linearize the power model, \(g\) and \(d\)</h3>
+<p><b>Where it comes from:</b> \(P(W,f)\) is nonlinear (\(f^2\), and a product \(W\cdot f^2\)). A first-order Taylor expansion around \((W_0,f_0)\) replaces it with a straight-line approximation, valid for small deviations. It's the same idea as a small-signal model in electronics:</p>
+<div class="eq">\[ \Delta P\approx\underbrace{\frac{\partial P}{\partial f}\Big|_{0}}_{g}\,\Delta f+\underbrace{\frac{\partial P}{\partial W}\Big|_{0}}_{d}\,\Delta W \]</div>
+<div class="eq">\[ g=\frac{\partial P}{\partial f}=\frac{2K\,W_0\,f_0}{f_{ref}^2}=2\cdot50\cdot0.8\cdot1.146\approx 91.65\ \tfrac{\text{W}}{\text{GHz}} \]\[ d=\frac{\partial P}{\partial W}=K\left(\frac{f_0}{f_{ref}}\right)^2=50\cdot1.3125\approx 65.6\ \text{W} \]<div class="cap">power rule: \(\frac{d}{df}f^2=2f\); \(P_{idle}\) is constant, so it drops out of both derivatives</div></div>
+<ul>
+<li>\(g\) is the <b>actuator gain</b>: 1 GHz more → about 91.65 W more heat, near this point only.</li>
+<li>\(d\) is the <b>disturbance gain</b>: the S2 burst \(\Delta W=0.2\) adds \(d\,\Delta W\approx13.1\) W of heat.</li>
+</ul>
+<div class="warn"><span class="lbl">Watch out</span><br>\(g\) depends on the operating point. At \(W_0=1\), \(f_0=1.025\) GHz it is 102.5 W/GHz; at \(W_0=0.8\) it is 91.65 W/GHz. Always state which operating point a gain belongs to.</div>
+
+<h3>Step 1.3: block diagram in deviation variables</h3>
+<p><b>Where it comes from:</b> every signal is written as operating value + small deviation (\(f=f_0+\Delta f\), \(T_d=75+\Delta T_d\), …). At the operating point all deviations are zero. Because we are holding 75 °C, \(\Delta T_{ref}=0\), and with an ideal sensor the error is \(e=T_{ref}-T_{meas}=-\Delta T_d\).</p>
+<figure class="fig">{{DEVLOOP}}<figcaption>Linearized loop around \((W_0, f_0)\). The workload burst enters as extra heat \(d\,\Delta W\) at the same node as the controller's heat \(g\,\Delta f\).</figcaption></figure>
+<div class="eq">\[ \Delta T_d(s)=P_T(s)\,\big[g\,\Delta f(s)+d\,\Delta W(s)\big],\qquad \Delta f(s)=K_p\,e(s),\qquad e(s)=-\Delta T_d(s) \]</div>
+
+<h3>Step 2.1: loop gain \(L(s)\)</h3>
+<p><b>Where it comes from:</b> \(L(s)\) is the product of all blocks around the loop, with the summing junction cut open <span class="chip c-off">OFFICIAL, formula sheet: \(G=P\,C\) / \(L\)</span>. Here the controller is \(C(s)=K_p\) and the plant seen by the controller (from \(\Delta f\) to \(\Delta T_d\)) is \(g\,P_T(s)\):</p>
+<div class="eq key">\[ L(s)=K_p\,g\,P_T(s)=91.65\,K_p\,\frac{15s+0.8}{300s^2+66s+1} \]<div class="cap">\(P_T(s)\) for normal cooling from section 5; \(K_p\) in GHz/K, so \(L\) is dimensionless</div></div>
+
+<h3>Step 2.2: closed-loop characteristic polynomial</h3>
+<p><b>Where it comes from:</b> close the loop. Substitute \(\Delta f=-K_p\Delta T_d\) into the plant equation:</p>
+<div class="eq">\[ \Delta T_d=P_T\big[-gK_p\Delta T_d+d\,\Delta W\big]\;\Rightarrow\;\Delta T_d\,\big(1+L(s)\big)=P_T(s)\,d\,\Delta W \]</div>
+<p>So every closed-loop transfer function has \(1+L(s)\) in its denominator, and the closed-loop poles are the roots of \(1+L(s)=0\). Multiply by the denominator of \(P_T\) to get a polynomial:</p>
+<div class="eq key">\[ 300s^2+66s+1+91.65\,K_p\,(15s+0.8)=0 \]\[ \Longrightarrow\quad 300\,s^2+(66+1374.8\,K_p)\,s+(1+73.3\,K_p)=0 \]</div>
+<h3>Step 2.3: Routh table <span class="chip c-team">WASEM, CHECKED</span></h3>
+<table style="width:auto"><thead><tr><th></th><th>column 1</th><th>column 2</th></tr></thead><tbody>
+<tr><td>\(s^2\)</td><td>\(300\)</td><td>\(1+73.3\,K_p\)</td></tr>
+<tr><td>\(s^1\)</td><td>\(66+1374.8\,K_p\)</td><td>\(0\)</td></tr>
+<tr><td>\(s^0\)</td><td>\(1+73.3\,K_p\)</td><td>\(0\)</td></tr>
+</tbody></table>
+<p><b>Where it comes from:</b> row 1 = coefficients of the even powers (\(s^2, s^0\)), row 2 = odd powers (\(s^1\)), and the last row is computed recursively (<span dir="rtl">תרגול 1</span>). For a second-order polynomial the result reduces to: stable ⇔ all coefficients have the same sign.</p>
+
+<h3>Step 2.4: stability condition</h3>
+<div class="eq">\[ 66+1374.8\,K_p>0\;\Rightarrow\;K_p>-0.048,\qquad 1+73.3\,K_p>0\;\Rightarrow\;K_p>-0.0136 \]</div>
+<div class="eq key">\[ K_p>-\frac{1}{73.3}\approx-0.0136\ \tfrac{\text{GHz}}{\text{K}}\qquad\text{(the stricter of the two)} \]</div>
+<p class="add">Why is even a small negative \(K_p\) stable? The plant is already stable in open loop (two left-half-plane poles), so weak "wrong-way" feedback can't push a pole to the right. We still choose \(K_p>0\), because the sign convention requires it: more heat for a cooler chip.</p>
+
+<h3>Step 3: steady-state error for the S2 burst</h3>
+<p><b>Where it comes from:</b> from the closed-loop equation in step 2.2 and \(e=-\Delta T_d\), the transfer function from the disturbance to the error has the same shape as \(H_d=P/(1+D_cP)\) (<span dir="rtl">תרגול 4</span>):</p>
+<div class="eq">\[ \frac{E(s)}{\Delta W(s)}=-\frac{d\,P_T(s)}{1+K_p\,g\,P_T(s)} \]</div>
+<p>Step burst \(\Delta W(s)=0.2/s\), then the final value theorem (<span dir="rtl">תרגול 3</span>, formula sheet). It is valid because the closed loop is stable (step 2.4):</p>
+<div class="eq key">\[ e_{ss}=\lim_{s\to0}s\,E(s)=-\frac{0.2\,P_T(0)\,d}{1+K_p\,g\,P_T(0)}=-\frac{0.2\cdot0.8\cdot65.6}{1+73.3\,K_p}=-\frac{10.5\ \text{K}}{1+73.3\,K_p} \]</div>
+<ul>
+<li><b>Check, \(K_p=0\):</b> \(e_{ss}=-10.5\) K, which equals the open-loop rise \(P_T(0)\cdot d\,\Delta W=0.8\cdot13.1\).</li>
+<li><b>Check, sign:</b> negative, so the chip ends up hotter than 75 °C after the burst. That makes sense.</li>
+<li><b>Check, units:</b> \(K_p\,g\,P_T(0)\) is GHz/K · W/GHz · K/W, which is dimensionless.</li>
+</ul>
+
+<h3>Step 4: prediction vs simulation <span class="chip c-sim">SIMULATED</span></h3>
+<p>Full nonlinear model, \(f_{req}=f_0+K_p e\), \(f_0=1.146\) GHz, S2 (W 0.8 → 1.0 at t = 1000 s). Before the burst the error is 0.000, which confirms \(f_0\).</p>
+<table style="width:auto"><thead><tr><th>\(K_p\) [GHz/K]</th><th>Predicted \(e_{ss}\) [K]</th><th>Simulated \(e_{ss}\) [K]</th></tr></thead><tbody>
+<tr><td>0.05</td><td>−2.25</td><td>−1.95</td></tr>
+<tr><td>0.13</td><td>−1.00</td><td>−0.85</td></tr>
+<tr><td>0.5</td><td>−0.28</td><td>−0.24</td></tr>
+<tr><td>2.0</td><td>−0.071</td><td>−0.060</td></tr>
+</tbody></table>
+<div class="addbox"><span class="lbl">Why the simulation is ~15% smaller</span><br>Linearization error. \(\Delta W=0.2\) is a 25% change, not "small". After the burst \(f\) drops from 1.146 to ≈1.03 GHz, so the burst's real extra heat \(K\,\Delta W\,f^2\) is smaller than the linear \(d\,\Delta W\), which was computed at \(f_0\). The linear model gets the trend and the order of magnitude right, which is what it is for.</div>
+
+<h3>What limits \(K_p\) in practice</h3>
+<p>Routh says "stable for any \(K_p>0\)", but in the simulation \(K_p\gtrsim4\) GHz/K makes \(f\) bang between 0.5 and 1.3 GHz.</p>
+<div class="eq">\[ K_p<\frac{2\,C_d}{g\,dt}\approx\frac{2\cdot20}{102.5\cdot0.1}\approx3.9\ \tfrac{\text{GHz}}{\text{K}} \]<div class="cap">estimate at the post-burst point (\(W=1\), \(g=102.5\) W/GHz); matches the simulation</div></div>
+<p class="add">Routh assumes continuous time. The controller samples every \(dt=0.1\) s and holds \(f\) constant in between. At high frequency the die behaves like \(\frac{1}{C_d s}\), so a gain that's too high overshoots the target on every sample. Other practical limits: saturation and sensor noise.</p>
+<h3>Step 5: choosing \(K_p\) <span class="chip c-team">WASEM'S DECISION</span></h3>
+<p><b>Method:</b> the analysis gives the allowed range (stable for \(K_p&gt;0\), sampled loop oscillates above ≈3.9 GHz/K). Inside it, compare candidates in simulation on the same scenarios and pick by a requirement. <span class="chip c-sim">SIMULATED</span>, ideal sensor:</p>
+<table style="width:auto"><thead><tr><th>\(K_p\) [GHz/K]</th><th>S2 \(e_{ss}\) [K]</th><th>S2 settling [s]</th><th>S4 \(e_{ss}\) [K]</th><th>Margin to 3.9</th></tr></thead><tbody>
+<tr><td>0.05</td><td>−1.95</td><td>68</td><td>−4.13</td><td>×78</td></tr>
+<tr><td>0.13</td><td>−0.85</td><td>42</td><td>−1.78</td><td>×30</td></tr>
+<tr><td>0.25</td><td>−0.46</td><td>27</td><td>−0.96</td><td>×16</td></tr>
+<tr style="background:#eef3fc"><td><b>0.5</b></td><td><b>−0.24</b></td><td><b>13</b></td><td><b>−0.49</b></td><td><b>×7.8</b></td></tr>
+<tr><td>1.0</td><td>−0.12</td><td>≈1</td><td>−0.25</td><td>×3.9</td></tr>
+<tr><td>2.0</td><td>−0.06</td><td>≈0.1</td><td>−0.13</td><td>×1.9</td></tr>
+</tbody></table>
+<p class="note">Settling: time to stay within 2% of the final change after the burst. S1 (cold start) is the same for every gain: no overshoot and ≈45 s at \(f_{max}\), because P has no integrator, so there is no windup.</p>
+<figure class="fig"><img src="data:image/png;base64,{{PS2IMG}}" alt="P controller on the S2 burst for four gains" style="max-width:100%;border:1px solid #e6e3dc;border-radius:8px"><figcaption>Die temperature after the S2 burst for four gains. Higher \(K_p\) gives a smaller remaining error, but it never reaches zero.</figcaption></figure>
+<div class="eq key">\[ K_p = 0.5\ \tfrac{\text{GHz}}{\text{K}}\qquad f_{req}=1.146\ \text{GHz}+0.5\,(T_{ref}-T_{meas}) \]</div>
+<div class="addbox"><span class="lbl">Why 0.5</span>
+<ul>
+<li><b>Meets \(|e_{ss}|\le1\) K</b> for both the burst (S2) and the cooling fault (S4). 0.13 fails S4.</li>
+<li><b>Fast enough:</b> settles in ≈13 s, against a fast thermal time constant of ≈5 s.</li>
+<li><b>Margin:</b> the 3.9 limit was computed at \(W=1\). At \(f=1.3\) GHz, \(g\approx130\) W/GHz and the limit drops to ≈3.1, so 0.5 is still ≈6× below it.</li>
+<li><b>Noise:</b> the controller multiplies sensor noise: \(\Delta f=K_p\cdot\text{noise}\). With ~0.2 K noise <span class="chip c-ass">ASSUMPTION</span>, \(K_p=2\) makes \(f\) jump ≈±0.4 GHz (near saturation); 0.5 gives ≈±0.1 GHz.</li>
+<li><b>P is the baseline:</b> PI will remove \(e_{ss}\), so P doesn't need an aggressive gain. 0.5 is also a reasonable starting point for PI.</li>
+</ul></div>
+<p class="add"><b>The trade-off in one line:</b> a higher \(K_p\) gives a smaller error and a faster response, but less stability margin and more noise sensitivity. If the team picks a noisy sensor model, rerun with \(K_p=0.25\).</p>
+<div class="ask"><span class="lbl">In the defense</span><br>"We chose \(K_p=0.5\) GHz/K: it meets \(|e_{ss}|\le1\) K for the burst and the cooling fault, settles in about 13 s, and stays 6–8× below the gain at which the sampled loop starts to oscillate, which leaves room for sensor noise."</div>
+
+<h3>Summary: what the P controller can and can't do</h3>
+<table><thead><tr><th>Can</th><th>Can't</th></tr></thead><tbody>
+<tr><td>Hold 75 °C exactly at the design point \((W_0, f_0)\)</td><td>Remove the error when the workload or cooling changes: \(e_{ss}=-10.5/(1+73.3K_p)\) K for the burst, never 0</td></tr>
+<tr><td>Reduce a disturbance's effect by \(1+K_pgP_T(0)\) (≈37× at \(K_p=0.5\))</td><td>Use an arbitrarily high gain: sampling, saturation and noise limit it</td></tr>
+<tr><td>React within seconds, with no windup (no integrator)</td><td>Adapt \(f_0\) by itself. That's what the integrator in PI does</td></tr>
+</tbody></table>
+<div class="ask"><span class="lbl">Next: PI</span><br>An integrator keeps adding up the error until it is zero, so it "finds" the right \(f_0\) by itself. This is the open question in section 7: which circuit element integrates?</div>
+
+
+<p class="note">Sources: Routh procedure, <span dir="rtl">תרגול 1</span>; closed-loop Routh example, <span dir="rtl">תרגול 2</span>, p. 3; disturbance transfer function \(H_d=P/(1+D_cP)\), <span dir="rtl">תרגול 4</span>; final value theorem, <span dir="rtl">תרגול 3</span> and the formula sheet.</p>
+</article>
+<div class="part">Part IV · Status</div>
+
+<article class="item" id="s12"><header class="ih"><span class="num">12</span><h2>Assumptions and open decisions</h2></header>
+<p>Every result in this booklet depends on the values below. If one changes, the numbers change, but the method stays the same.</p>
+<table><thead><tr><th>Item</th><th>Value used</th><th>Status</th></tr></thead><tbody>
+<tr><td>Target die temperature \(T_{ref}\)</td><td>75 °C</td><td><span class="chip c-team">TEAM ASSUMPTION</span></td></tr>
+<tr><td>Ambient temperature \(T_a\)</td><td>25 °C, constant</td><td><span class="chip c-team">TEAM ASSUMPTION</span></td></tr>
+<tr><td>Thermal parameters \(C_d, C_h, R_{dh}, R_{ha}\)</td><td>20 J/K, 100 J/K, 0.3 K/W, 0.5 / 0.7 K/W</td><td><span class="chip c-ass">ASSUMPTION</span> (Role 1)</td></tr>
+<tr><td>Power model</td><td>\(P=10+50\,W f^2\) W, \(f\) in GHz</td><td><span class="chip c-ass">ASSUMPTION</span> (Role 1). The \(f^2\) exponent is a simplification (section 4)</td></tr>
+<tr><td>Time step \(dt\)</td><td>0.1 s (simulation and controller)</td><td><span class="chip c-team">TEAM ASSUMPTION</span></td></tr>
+<tr><td>Frequency limits</td><td>0.5 … 1.3 GHz</td><td><span class="chip c-prop">PROPOSAL</span> (section 9)</td></tr>
+<tr><td>Frequency units in code</td><td>GHz</td><td><span class="chip c-prop">PROPOSAL</span></td></tr>
+<tr><td>Temperature sensor</td><td>Ideal: no noise, bias or delay</td><td><span class="chip c-ass">ASSUMPTION</span>; a sensor model is still to be agreed</td></tr>
+<tr><td>Scenario numbers</td><td>Workload levels, event at t = 1000 s, fault size</td><td><span class="chip c-ass">PLACEHOLDERS</span> (section 10)</td></tr>
+<tr><td>P controller gain</td><td>\(K_p=0.5\) GHz/K, \(f_0=1.146\) GHz</td><td><span class="chip c-team">ROLE 2 DECISION</span> (section 11)</td></tr>
+</tbody></table>
+<h3>Still to be decided by the team</h3>
+<ul>
+<li>A <b>safety limit \(T_{max}\)</b> above 75 °C, and what happens above it (emergency throttle, alarm, shutdown). Over-temperature protection is a separate layer from regulation.</li>
+<li>What happens when the chip is <b>too hot even at \(f_{min}\)</b> (with the proposed limits: a cooling fault with \(R_{ha}&gt;1.92\) K/W). Frequency alone can't fix it, so fault detection must raise an alarm.</li>
+<li>A <b>sensor model</b> (noise level, bias, delay), needed for realistic gains and for sensor-fault detection.</li>
+<li>Who owns the <b>saturation block</b>: the plant (hardware limit) or the controller.</li>
+</ul>
 </article>
 
-<article class="item" id="s10"><header class="ih"><span class="num">10</span><h2>Hebrew ↔ English terms</h2></header>
+<article class="item" id="s13"><header class="ih"><span class="num">13</span><h2>What comes next</h2></header>
+<table><thead><tr><th>Step</th><th>What it adds</th><th>Status</th></tr></thead><tbody>
+<tr><td>Open-loop baseline</td><td>Shows why control is needed: at \(f_{max}\) the chip settles at 100.6 °C</td><td>Done <span class="chip c-sim">SIMULATED</span></td></tr>
+<tr><td>Threshold (on/off) controller</td><td>Simplest feedback; oscillates around the target</td><td>Done</td></tr>
+<tr><td>P controller</td><td>Smooth control; small remaining error</td><td>Done (section 11)</td></tr>
+<tr><td><b>PI controller</b></td><td>Integral action removes the steady-state error</td><td><b>Next</b></td></tr>
+<tr><td>Anti-windup</td><td>Keeps PI well-behaved when the frequency hits its limits (section 8)</td><td>Planned</td></tr>
+<tr><td>Observer and state feedback (Role 3)</td><td>Estimates the unmeasured heatsink temperature; modern control</td><td>Planned</td></tr>
+<tr><td>Fault detection (Role 4)</td><td>Detects cooling and sensor faults from the observer's residual</td><td>Planned</td></tr>
+<tr><td>Comparison (Role 6)</td><td>All controllers on the same scenarios, with the same metrics</td><td>Planned</td></tr>
+</tbody></table>
+<div class="ask"><span class="lbl">Open question for PI</span><br>Which circuit element acts as an <b>integrator</b>, so that a PI controller drives the steady-state error to zero? (Section 7 uses the electrical analogy for P.)</div>
+</article>
+
+<div class="part">Appendices</div>
+
+<article class="item" id="sA"><header class="ih"><span class="num">A</span><h2>Terms and abbreviations</h2></header>
+<h3>Abbreviations</h3>
+<table><tbody>
+<tr><td>GPU</td><td>Graphics processing unit; used here for any AI accelerator chip</td></tr>
+<tr><td>DVFS</td><td>Dynamic voltage and frequency scaling: changing a chip's clock (and voltage) to control its power</td></tr>
+<tr><td>CMOS</td><td>The transistor technology of modern chips; its switching power is \(\alpha C V^2 f\)</td></tr>
+<tr><td>P, PI</td><td>Proportional, proportional-integral controller</td></tr>
+<tr><td>FVT</td><td>Final value theorem</td></tr>
+<tr><td>S1–S4</td><td>Our four test scenarios (section 10)</td></tr>
+<tr><td>TAU</td><td>Tel Aviv University</td></tr>
+</tbody></table>
+<h3>Hebrew ↔ English (course terms)</h3>
 <table><thead><tr><th>English</th><th style="text-align:right" dir="rtl">עברית</th><th>English</th><th style="text-align:right" dir="rtl">עברית</th></tr></thead><tbody>
 <tr><td>Transfer function</td><td dir="rtl">תמסורת</td><td>State space</td><td dir="rtl">מרחב המצב</td></tr>
 <tr><td>Steady-state error</td><td dir="rtl">שגיאה במצב מתמיד</td><td>Observability</td><td dir="rtl">אובסרבביליות</td></tr>
@@ -176,8 +395,7 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <tr><td>Gain / phase margin</td><td dir="rtl">שולי הגבר / פאזה</td><td>Observer / estimator</td><td dir="rtl">משערך</td></tr>
 </tbody></table>
 </article>
-
-<article class="item" id="s11"><header class="ih"><span class="num">11</span><h2>Self-check: answer out loud, without notes</h2></header>
+<article class="item" id="sB"><header class="ih"><span class="num">B</span><h2>Self-check: answer out loud, without notes</h2></header>
 <ol class="qs">
 <li>Why does a P controller leave a steady-state error? Draw the circuit.</li>
 <li>What happens to that error when cooling weakens? Why isn't that the full story?</li>
@@ -187,6 +405,19 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <li>Why does the observer get \(f_{applied}\) and not \(f_{req}\)?</li>
 <li>Why are 0.5 and 1.3 GHz reasonable limits? What breaks if \(f_{max}=1.0\) GHz?</li>
 <li>When are the final value theorem and Bode margins <i>not</i> valid in our project?</li>
+<li>What do \(g\) and \(d\) mean physically? Why do they change with the operating point?</li>
+<li>Why must you check stability (Routh) before using the final value theorem?</li>
+<li>Your S2 prediction is ~15% larger than the simulation. Why? Is that a problem?</li>
+<li>Why did we choose \(K_p=0.5\) GHz/K and not 2? What would change with a noisy sensor?</li>
 </ol>
+</article>
+<article class="item" id="sC"><header class="ih"><span class="num">C</span><h2>Sources</h2></header>
+<ul>
+<li><b>Course materials</b> <span class="chip c-off">OFFICIAL</span>: TAU Introduction to Control Theory, semester A 2026–27. Tutorial 1 (transfer functions, Routh criterion), Tutorial 2 (block diagrams, closed-loop Routh example, p. 3), Tutorial 3 (stability, steady-state error, final value theorem), Tutorial 4 (second-order systems, disturbances), and the course formula sheet. Course notice on the bonus project, 16 Nov 2026.</li>
+<li><b>Plant model and parameters:</b> developed by Role 1 for this project; illustrative values, not calibrated to a real GPU.</li>
+<li><b>CMOS dynamic power</b> \(P=\alpha C V^2 f\): the standard relation found in any digital VLSI textbook.</li>
+<li><b>Real GPU clock example:</b> NVIDIA H100 SXM5, base 1590 MHz, boost 1980 MHz. TechPowerUp GPU database, techpowerup.com/gpu-specs/h100-sxm5.c3900.</li>
+<li><b>All simulation results</b> come from the team's own Python simulation, with the assumptions in section 12.</li>
+</ul>
 </article>
 </main>

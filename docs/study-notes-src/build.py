@@ -253,7 +253,57 @@ def tss_table():
     return ('<details class="tbl"><summary>Table view of the chart</summary><table><thead><tr><th>f [GHz]</th><th>T<sub>d</sub> normal [°C]</th><th>T<sub>d</sub> weak [°C]</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></details>')
 
-FIG = {"LOOP": fig_loop(), "TWONODE": fig_two_node(), "PRES": fig_p_resistor(), "SAT": fig_sat(), "TSS": fig_tss(), "TSSTABLE": tss_table()}
+# ---------- Figure 6: linearized loop in deviation variables ----------
+def fig_dev_loop():
+    W, H = 760, 220
+    s = [f'<svg class="svgfig" viewBox="0 0 {W} {H}" width="{W}" role="img" aria-label="Linearized loop in deviation variables">', arrow_defs()]
+    y = 110
+    def box(x, w, t):
+        return (f'<rect x="{x}" y="{y-22}" width="{w}" height="44" rx="4" fill="#fff" stroke="{INK}" stroke-width="2"/>'
+                + lab(x + w/2, y + 6, t))
+    def arr(x1, x2, t=None, tx=None):
+        r = f'<line x1="{x1}" y1="{y}" x2="{x2}" y2="{y}" stroke="{INK}" stroke-width="1.6" marker-end="url(#ah)"/>'
+        if t: r += lab((x1+x2)/2 if tx is None else tx, y - 10, t)
+        return r
+    def summer(cx, cy):
+        return (f'<circle cx="{cx}" cy="{cy}" r="12" fill="#fff" stroke="{INK}" stroke-width="1.6"/>'
+                f'<text x="{cx}" y="{cy+5}" text-anchor="middle" class="st">Σ</text>')
+    s.append(lab(14, y + 5, "ΔT_{ref} = 0", anchor="start"))
+    s.append(arr(92, 124))
+    s.append(summer(136, y))
+    s.append(f'<text x="118" y="{y-14}" class="st" font-size="13">+</text>')
+    s.append(f'<text x="140" y="{y+32}" class="st" font-size="15">−</text>')
+    s.append(arr(148, 196, "e"))
+    s.append(box(196, 60, "K_{p}"))
+    s.append(hlab(226, y + 40, "controller"))
+    s.append(arr(256, 312, "Δf"))
+    s.append(box(312, 56, "g"))
+    s.append(hlab(340, y + 40, "∂P/∂f"))
+    s.append(arr(368, 418))
+    s.append(summer(430, y))
+    s.append(f'<text x="412" y="{y-14}" class="st" font-size="13">+</text>')
+    s.append(f'<text x="436" y="{y-16}" class="st" font-size="13">+</text>')
+    s.append(lab(430, 14, "ΔW"))
+    s.append(f'<line x1="430" y1="20" x2="430" y2="34" stroke="{INK}" stroke-width="1.6" marker-end="url(#ah)"/>')
+    s.append(f'<rect x="406" y="36" width="48" height="30" rx="4" fill="#fff" stroke="{INK}" stroke-width="2"/>')
+    s.append(lab(430, 57, "d"))
+    s.append(hlab(462, 56, "∂P/∂W", anchor="start"))
+    s.append(f'<line x1="430" y1="66" x2="430" y2="{y-13}" stroke="{INK}" stroke-width="1.6" marker-end="url(#ah)"/>')
+    s.append(arr(442, 500, "ΔP"))
+    s.append(box(500, 88, "P_{T}(s)"))
+    s.append(hlab(544, y + 40, "thermal plant"))
+    s.append(arr(588, 740, "ΔT_{d}", tx=660))
+    s.append(dot(700, y))
+    s.append(wire((700, y), (700, 190), (136, 190)))
+    s.append(f'<line x1="136" y1="190" x2="136" y2="{y+13}" stroke="{INK}" stroke-width="1.6" marker-end="url(#ah)"/>')
+    s.append(hlab(420, 205, "ideal sensor: ΔT_meas = ΔT_d"))
+    s.append("</svg>")
+    return "".join(s)
+
+
+import base64
+PS2 = base64.b64encode(open("../../role2_classical_control/results/p_controller_s2.png","rb").read()).decode()
+FIG = {"PS2IMG": PS2, "DEVLOOP": fig_dev_loop(), "LOOP": fig_loop(), "TWONODE": fig_two_node(), "PRES": fig_p_resistor(), "SAT": fig_sat(), "TSS": fig_tss(), "TSSTABLE": tss_table()}
 
 body = open("/tmp/notesbuild/content.html", encoding="utf-8").read()
 for k, v in FIG.items():
