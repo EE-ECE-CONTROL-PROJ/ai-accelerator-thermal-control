@@ -29,7 +29,7 @@ Each role has one owner, and everyone helps everyone. Full definitions: [docs/RO
 | [docs/WORKLOAD_SCENARIOS.md](docs/WORKLOAD_SCENARIOS.md) | Test scenarios S1–S4 with effort and relevance | Proposal |
 | [docs/MEETING_AGENDA.md](docs/MEETING_AGENDA.md) | Open questions for the next meeting | For discussion |
 | [docs/DEFENSE_PREP.md](docs/DEFENSE_PREP.md) | Likely presentation questions, by block and topic | Draft |
-| [docs/STUDY_NOTES.md](docs/STUDY_NOTES.md) | Concepts, model, derivations and self-check questions, for learning and defense prep | Living |
+| [docs/STUDY_NOTES.pdf](docs/STUDY_NOTES.pdf) | Concepts, model, derivations, figures and self-check questions, for learning and defense prep (plain text: [STUDY_NOTES.md](docs/STUDY_NOTES.md)) | Living |
 | [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) | The single technical spec: model, units, targets, interfaces | Empty template |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Log of team decisions | Empty template |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | Template for each simulation experiment | Template |
