@@ -16,7 +16,7 @@ Sections marked TBD belong to other roles and are left for them.
   - `C_d dT_d/dt = P − (T_d − T_h)/R_dh`
   - `C_h dT_h/dt = (T_d − T_h)/R_dh − (T_h − T_a)/R_ha`
   - Power: `P = P_idle + K · W · (f / f_ref)²`, workload W in [0, 1].
-- Parameters and sources: values in `thermal_model.py`; sources and uncertainty TBD (Role 1).
+- Parameters and sources: values in `params.py` at the repo root (proposal D-009), re-exported by `thermal_model.py`; sources and uncertainty TBD (Role 1).
 - State-space form: `state_space_matrices(rha)` and `output_matrices()`, states `x = [T_d − T_a, T_h − T_a]`.
 
 ## 3. Inputs, outputs, actuator and constraints
