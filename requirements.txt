@@ -1,0 +1,6 @@
+# Shared Python environment (proposal D-002). Python 3.11 or newer.
+numpy
+scipy
+matplotlib
+control      # python-control: transfer functions, Bode, root locus (Roles 2 and 3)
+pytest

@@ -9,3 +9,41 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Evidence and source: steady-state formula T_d = T_a + (R_dh+R_ha)(P_idle + K·W·(f/f_ref)²) with Role 1 parameters; derivation and table in docs/STUDY_NOTES.md §8. Real-GPU sanity check only (boost/base ≈ 1.25 for H100 SXM5, TechPowerUp GPU database); absolute GHz values are not comparable to our normalized power model.
 - Impact on APIs, model, experiments: needs a saturation block f_applied = clip(f_req, f_min, f_max) (owner still open, SYSTEM_ARCHITECTURE Q1). Units still open (code currently uses GHz; README proposes Hz). S4 at R_ha = 0.7 does not saturate at f_min in steady state; WORKLOAD_SCENARIOS needs an update or a severe-fault variant (R_ha > 1.92 K/W).
 - Spec version / commit: not yet in PROJECT_SPEC.md
+
+## D-002 — Shared Python environment
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
+- Decision and rationale: Python 3.11+ with numpy, scipy, matplotlib, python-control and pytest, listed in `requirements.txt`. Wasem already uses 3.11; one environment means "works on my laptop" works for everyone and in CI.
+- Impact: everyone runs `pip install -r requirements.txt`.
+
+## D-003 — Frequency unit in code is GHz
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sharbel (Role 1), Wasem (Role 2)
+- Question and alternatives: README proposed Hz in code; every module on main uses GHz.
+- Decision and rationale: keep GHz in code, write the unit in every docstring and log key description. Changing to Hz now would touch every file for no control benefit.
+
+## D-004 — Controller interface
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Wasem (Role 2), Ewan (Role 3)
+- Decision and rationale: keep Wasem's `reset()`, `update(T_ref, T_meas, dt) -> f_req`, `applied(f_applied)`. Add an optional `x_hat=None` argument to `update` for Role 3's observer-based controller. Backward compatible, so Role 2 code does not change.
+- Spec: PROJECT_SPEC §4.2.
+
+## D-005 — Order inside one time step
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
+- Decision and rationale: measure → estimate → detect → control → saturate → power → plant (PROJECT_SPEC §5). The order sets the effective delay in the loop, so it is a control decision, not just a coding one.
+
+## D-006 — This repo is the team repo
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
+- Decision and rationale: keep working in wasembkriya/ai-accelerator-thermal-control (resolves the TEAM_STATUS open item). It already holds the docs and Role 1–2 code.
+
+## D-007 — Git workflow and CI
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
+- Decision and rationale: one branch per change, merge to `main` by pull request with one teammate's review and green tests (GitHub Actions). `main` protected once the team agrees. Details: CONTRIBUTING.md.
+
+## D-008 — Log schema is fixed
+- Status: Proposed
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sami (Role 6)
+- Decision and rationale: the keys in PROJECT_SPEC §6 are never renamed or removed without a new decision; new keys may be added. Role 6's plots and tables read them.

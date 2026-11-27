@@ -13,14 +13,14 @@ Moodle group registration: done (as of 25 Nov 2026).
 | 2 | Classical control (threshold, P, PI) | Wasem (EE) | Theory prep in progress; waiting for Role 1 plant | Three working controllers + comparison plots | Role 1 plant model; Role 5 interfaces |
 | 3 | State-space & modern control (observer, state feedback) | Ewan (ECE) | Not started | State estimator + advanced controller | Role 1 model (A,B,C,D) |
 | 4 | Fault detection & reliability | Rawi (EE) | Not started | Fault detector with verified test scenarios | Role 3 observer residuals |
-| 5 | Software & simulation integration | Emad (ECE) | Not started | Runnable simulator + integration tests | All modules |
+| 5 | Software & simulation integration | Emad (ECE) | In progress: interfaces proposed (PROJECT_SPEC §4–6), CI and integration tests on branch role5/setup-and-contracts | Runnable simulator + integration tests | All modules |
 | 6 | Hardware validation & performance | Sami (EE) | Not started | Benchmark plots + validation report | Roles 2–5 outputs |
 
 ## Open items
 - The skill's project-context.md describes Role 6 as "adaptive control / gain scheduling". That is out of date: Role 6 is hardware validation & performance, per the deck. Gain scheduling is not in scope unless the team adds it later as an optional extension.
 - Milestone dates before January: TBD at the kickoff meeting.
 - PROJECT_SPEC.md and DECISIONS.md are still empty templates. Fill them in after the kickoff meeting.
-- Repository: this repo was created by Wasem as a starting point. Emad (Role 5) to decide whether it becomes the team repo or is merged into another one. Python version and requirements.txt: to be agreed (Wasem has Python 3.11).
+- Repository: proposed as the team repo (D-006). Python 3.11+ and requirements.txt proposed (D-002).
 - Workload scenarios: undefined, needs a team decision. See WORKLOAD_SCENARIOS.md.
 - Ownership of the saturation block and the sensor module: see SYSTEM_ARCHITECTURE.md.
 
