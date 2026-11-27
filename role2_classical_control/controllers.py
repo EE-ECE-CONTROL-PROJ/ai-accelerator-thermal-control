@@ -49,6 +49,39 @@ class ConstantFrequency(Controller):
         return self.f
 
 
+class PController(Controller):
+    """Proportional control around an operating point.
+
+        f_req = f0 + Kp * e,    e = T_ref - T_meas
+
+    f0 [GHz]: frequency that holds T_ref at the design operating point
+              (from the steady-state formula, see operating_frequency()).
+    Kp [GHz/K]: proportional gain. Kp > 0 because more f means more heat.
+
+    e > 0 (too cool) -> f above f0; e < 0 (too hot) -> f below f0.
+    """
+
+    def __init__(self, Kp, f0):
+        self.Kp = Kp
+        self.f0 = f0
+        self.name = f"P, Kp = {Kp} GHz/K"
+
+    def update(self, T_ref, T_meas, dt):
+        e = T_ref - T_meas
+        return self.f0 + self.Kp * e
+
+
+def operating_frequency(W0, rha, T_ref=75.0):
+    """f0 that holds T_d = T_ref in steady state at workload W0 and cooling rha.
+
+    Steady state: T_ref = T_a + (R_dh + R_ha) * P0
+    Power model:  P0 = P_idle + K * W0 * (f0 / f_ref)^2
+    """
+    from plant import TA, RDH, P_IDLE, K, F_REF
+    P0 = (T_ref - TA) / (RDH + rha)
+    return F_REF * ((P0 - P_IDLE) / (K * W0)) ** 0.5
+
+
 class ThresholdController(Controller):
     """On/off control with hysteresis.
 
