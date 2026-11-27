@@ -164,7 +164,42 @@ At $W=1$, $T_{ref}=75$ °C: $f^*\approx1.025$ GHz (normal cooling), $\approx0.89
 
 ---
 
-## 9. Scenarios and what each one shows *[proposal]*
+## 9. Worked: linear model for the P controller (S2)
+
+Operating point *[assumption]*: $W_0=0.8$ (S2 placeholder), normal cooling, $T_{ref}=75$ °C.
+
+**Step 1.1: operating frequency.** Steady state (§3): $T_d=T_a+(R_{dh}+R_{ha})P$. Set $T_d=T_{ref}$, then solve the power model for $f$:
+$$P_0=\frac{T_{ref}-T_a}{R_{dh}+R_{ha}}=62.5\text{ W},\qquad f_0=f_{ref}\sqrt{\frac{P_0-P_{idle}}{K\,W_0}}=\sqrt{\frac{52.5}{40}}\approx1.146\text{ GHz}$$
+$f_0$ is inside [0.5, 1.3] GHz. In $f_{req}=f_0+K_p e$, $f_0$ holds 75 °C at $W_0$ by itself; the P term corrects deviations.
+
+**Step 1.2: linearize the power model.** First-order Taylor expansion around $(W_0,f_0)$ (like a small-signal model):
+$$\Delta P\approx g\,\Delta f+d\,\Delta W,\qquad g=\frac{\partial P}{\partial f}=\frac{2KW_0f_0}{f_{ref}^2}\approx91.65\ \tfrac{\text{W}}{\text{GHz}},\qquad d=\frac{\partial P}{\partial W}=K\Big(\frac{f_0}{f_{ref}}\Big)^2\approx65.6\text{ W}$$
+- $g$: actuator gain (near this point only). $d$: disturbance gain; the S2 burst $\Delta W=0.2$ adds ≈13.1 W.
+- ⚠️ $g$ depends on the operating point: 102.5 W/GHz at $W_0=1$, 91.65 W/GHz at $W_0=0.8$.
+
+**Step 1.3: block diagram in deviations.** Every signal = operating value + deviation; at the operating point all deviations are 0. Holding 75 °C means $\Delta T_{ref}=0$, so with an ideal sensor $e=-\Delta T_d$.
+
+```
+ΔT_ref=0 →(+)Σ── e ──[K_p]── Δf ──[g]──(+)Σ── ΔP ──[P_T(s)]──┬── ΔT_d
+           (−)↑                         (+)↑                    │
+             │                    ΔW ──[d]                      │
+             └──────────────────────────────────────────────────┘
+```
+$$\Delta T_d=P_T(s)\,[g\,\Delta f+d\,\Delta W],\qquad \Delta f=K_p\,e,\qquad e=-\Delta T_d$$
+
+**Step 2.1: loop gain** *[official, formula sheet: $G=PC$ / $L$]*: the product of the blocks around the loop, with controller $C=K_p$ and plant $g\,P_T(s)$:
+$$L(s)=K_p\,g\,P_T(s)=91.65\,K_p\,\frac{15s+0.8}{300s^2+66s+1}$$
+
+**Step 2.2: characteristic polynomial.** Closing the loop gives $\Delta T_d\,(1+L)=P_T\,d\,\Delta W$, so the closed-loop poles are the roots of $1+L(s)=0$. Multiply by the denominator of $P_T$:
+$$300s^2+(66+1374.8\,K_p)\,s+(1+73.3\,K_p)=0$$
+
+**Next (Wasem):** 2.3 Routh table; 2.4 the condition on $K_p$; step 3: $E(s)/\Delta W(s)$ and $e_{ss}$ for $\Delta W=0.2/s$.
+
+Sources: Routh, תרגול 1; closed-loop Routh example, תרגול 2 p. 3; $H_d=P/(1+D_cP)$, תרגול 4; final value theorem, תרגול 3 and the formula sheet.
+
+---
+
+## 10. Scenarios and what each one shows *[proposal]*
 
 | Scenario | What happens | What it shows |
 |---|---|---|
@@ -177,7 +212,7 @@ A fair comparison means identical scenarios, initial conditions and limits for e
 
 ---
 
-## 10. Hebrew ↔ English terms
+## 11. Hebrew ↔ English terms
 
 | English | עברית |
 |---|---|
@@ -194,7 +229,7 @@ A fair comparison means identical scenarios, initial conditions and limits for e
 
 ---
 
-## 11. Self-check questions (answer out loud, without notes)
+## 12. Self-check questions (answer out loud, without notes)
 
 1. Why does a P controller leave a steady-state error? Draw the circuit.
 2. What happens to that error when cooling weakens? Why isn't that the full story?

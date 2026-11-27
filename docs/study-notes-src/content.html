@@ -9,7 +9,7 @@
 <span class="lg"><span class="chip c-off">OFFICIAL</span><span class="chip c-team">TEAM</span><span class="chip c-prop">PROPOSAL</span><span class="chip c-ass">ASSUMPTION</span><span class="chip c-sim">SIMULATED</span> status of a value</span>
 </div>
 <p class="topnote">Learning notes, not report text. Staff can ask anyone about any block, so if you can't explain a line here in your own words, ask before the presentation. Plain-text source: <code>docs/STUDY_NOTES.md</code>.</p>
-<nav class="toc"><a href="#s1">1 Loop</a><a href="#s2">2 Analogy</a><a href="#s3">3 Plant</a><a href="#s4">4 Transfer function</a><a href="#s5">5 Actuator</a><a href="#s6">6 P controller</a><a href="#s7">7 Saturation</a><a href="#s8">8 Frequency limits</a><a href="#s9">9 Scenarios</a><a href="#s10">10 Terms</a><a href="#s11">11 Self-check</a></nav>
+<nav class="toc"><a href="#s1">1 Loop</a><a href="#s2">2 Analogy</a><a href="#s3">3 Plant</a><a href="#s4">4 Transfer function</a><a href="#s5">5 Actuator</a><a href="#s6">6 P controller</a><a href="#s7">7 Saturation</a><a href="#s8">8 Frequency limits</a><a href="#s9">9 Linear model for P</a><a href="#s10">10 Scenarios</a><a href="#s11">11 Terms</a><a href="#s12">12 Self-check</a></nav>
 </header>
 <main>
 
@@ -156,7 +156,44 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <p class="note">With these limits, S4 at \(R_{ha}=0.7\) does not hold the frequency at \(f_{min}\) in steady state. Saturation at \(f_{min}\) happens only during transients or for a fault with \(R_{ha}&gt;1.92\) K/W. WORKLOAD_SCENARIOS.md needs an update or a severe-fault variant.</p>
 </article>
 
-<article class="item" id="s9"><header class="ih"><span class="num">9</span><h2>Scenarios and what each one shows</h2><span class="tag">Proposal</span></header>
+<article class="item" id="s9"><header class="ih"><span class="num">9</span><h2>Worked: linear model for the P controller (S2)</h2><span class="tag">Design steps 1–2</span></header>
+<p>Goal: a linear loop around the S2 operating point, so we can use Routh and the final value theorem. Operating point <span class="chip c-ass">ASSUMPTION</span>: \(W_0=0.8\) (S2 placeholder), normal cooling, \(T_{ref}=75\) °C.</p>
+
+<h3>Step 1.1: operating frequency \(f_0\)</h3>
+<p><b>Where it comes from:</b> in steady state the capacitors carry no heat, so \(T_d = T_a + (R_{dh}+R_{ha})\,P\) (section 3). Set \(T_d=T_{ref}\) and solve for the power needed, then solve the power model (section 3) for \(f\).</p>
+<div class="eq">\[ P_0=\frac{T_{ref}-T_a}{R_{dh}+R_{ha}}=\frac{75-25}{0.3+0.5}=62.5\ \text{W} \]</div>
+<div class="eq">\[ P_0=P_{idle}+K\,W_0\left(\frac{f_0}{f_{ref}}\right)^2\;\Rightarrow\; f_0=f_{ref}\sqrt{\frac{P_0-P_{idle}}{K\,W_0}}=\sqrt{\frac{62.5-10}{50\cdot0.8}}\approx 1.146\ \text{GHz} \]</div>
+<p class="add">\(f_0\) is inside \([0.5,\,1.3]\) GHz, so the controller can hold this point without saturating. In the controller \(f_{req}=f_0+K_p e\), the term \(f_0\) is the frequency that would hold 75 °C on its own at \(W_0\); the P term only corrects deviations.</p>
+
+<h3>Step 1.2: linearize the power model, \(g\) and \(d\)</h3>
+<p><b>Where it comes from:</b> \(P(W,f)\) is nonlinear (\(f^2\), and a product \(W\cdot f^2\)). A first-order Taylor expansion around \((W_0,f_0)\) replaces it with a straight-line approximation, valid for small deviations. It's the same idea as a small-signal model in electronics:</p>
+<div class="eq">\[ \Delta P\approx\underbrace{\frac{\partial P}{\partial f}\Big|_{0}}_{g}\,\Delta f+\underbrace{\frac{\partial P}{\partial W}\Big|_{0}}_{d}\,\Delta W \]</div>
+<div class="eq">\[ g=\frac{\partial P}{\partial f}=\frac{2K\,W_0\,f_0}{f_{ref}^2}=2\cdot50\cdot0.8\cdot1.146\approx 91.65\ \tfrac{\text{W}}{\text{GHz}} \]\[ d=\frac{\partial P}{\partial W}=K\left(\frac{f_0}{f_{ref}}\right)^2=50\cdot1.3125\approx 65.6\ \text{W} \]<div class="cap">power rule: \(\frac{d}{df}f^2=2f\); \(P_{idle}\) is constant, so it drops out of both derivatives</div></div>
+<ul>
+<li>\(g\) is the <b>actuator gain</b>: 1 GHz more → about 91.65 W more heat, near this point only.</li>
+<li>\(d\) is the <b>disturbance gain</b>: the S2 burst \(\Delta W=0.2\) adds \(d\,\Delta W\approx13.1\) W of heat.</li>
+</ul>
+<div class="warn"><span class="lbl">Watch out</span><br>\(g\) depends on the operating point. At \(W_0=1\), \(f_0=1.025\) GHz it is 102.5 W/GHz; at \(W_0=0.8\) it is 91.65 W/GHz. Always state which operating point a gain belongs to.</div>
+
+<h3>Step 1.3: block diagram in deviation variables</h3>
+<p><b>Where it comes from:</b> every signal is written as operating value + small deviation (\(f=f_0+\Delta f\), \(T_d=75+\Delta T_d\), …). At the operating point all deviations are zero. Because we are holding 75 °C, \(\Delta T_{ref}=0\), and with an ideal sensor the error is \(e=T_{ref}-T_{meas}=-\Delta T_d\).</p>
+<figure class="fig">{{DEVLOOP}}<figcaption>Linearized loop around \((W_0, f_0)\). The workload burst enters as extra heat \(d\,\Delta W\) at the same node as the controller's heat \(g\,\Delta f\).</figcaption></figure>
+<div class="eq">\[ \Delta T_d(s)=P_T(s)\,\big[g\,\Delta f(s)+d\,\Delta W(s)\big],\qquad \Delta f(s)=K_p\,e(s),\qquad e(s)=-\Delta T_d(s) \]</div>
+
+<h3>Step 2.1: loop gain \(L(s)\)</h3>
+<p><b>Where it comes from:</b> \(L(s)\) is the product of all blocks around the loop, with the summing junction cut open <span class="chip c-off">OFFICIAL, formula sheet: \(G=P\,C\) / \(L\)</span>. Here the controller is \(C(s)=K_p\) and the plant seen by the controller (from \(\Delta f\) to \(\Delta T_d\)) is \(g\,P_T(s)\):</p>
+<div class="eq key">\[ L(s)=K_p\,g\,P_T(s)=91.65\,K_p\,\frac{15s+0.8}{300s^2+66s+1} \]<div class="cap">\(P_T(s)\) for normal cooling from section 4; \(K_p\) in GHz/K, so \(L\) is dimensionless</div></div>
+
+<h3>Step 2.2: closed-loop characteristic polynomial</h3>
+<p><b>Where it comes from:</b> close the loop. Substitute \(\Delta f=-K_p\Delta T_d\) into the plant equation:</p>
+<div class="eq">\[ \Delta T_d=P_T\big[-gK_p\Delta T_d+d\,\Delta W\big]\;\Rightarrow\;\Delta T_d\,\big(1+L(s)\big)=P_T(s)\,d\,\Delta W \]</div>
+<p>So every closed-loop transfer function has \(1+L(s)\) in its denominator, and the closed-loop poles are the roots of \(1+L(s)=0\). Multiply by the denominator of \(P_T\) to get a polynomial:</p>
+<div class="eq key">\[ 300s^2+66s+1+91.65\,K_p\,(15s+0.8)=0 \]\[ \Longrightarrow\quad 300\,s^2+(66+1374.8\,K_p)\,s+(1+73.3\,K_p)=0 \]</div>
+<div class="ask"><span class="lbl">Next (Wasem)</span><br>2.3 Build the Routh table for this polynomial (three rows: \(s^2, s^1, s^0\)). 2.4 State the condition on \(K_p\) for stability. Then step 3: \(E(s)/\Delta W(s)\), and \(e_{ss}\) for \(\Delta W=0.2/s\) with the final value theorem.</div>
+<p class="note">Sources: Routh procedure, <span dir="rtl">תרגול 1</span>; closed-loop Routh example, <span dir="rtl">תרגול 2</span>, p. 3; disturbance transfer function \(H_d=P/(1+D_cP)\), <span dir="rtl">תרגול 4</span>; final value theorem, <span dir="rtl">תרגול 3</span> and the formula sheet.</p>
+</article>
+
+<article class="item" id="s10"><header class="ih"><span class="num">10</span><h2>Scenarios and what each one shows</h2><span class="tag">Proposal</span></header>
 <table><thead><tr><th>Scenario</th><th>What happens</th><th>What it shows</th></tr></thead><tbody>
 <tr><td><b>S2</b> heavy + burst</td><td>Step in \(W\)</td><td>Disturbance rejection; P leaves an error, PI removes it</td></tr>
 <tr><td><b>S1</b> cold start</td><td>Start at \(T_a\), full load</td><td>Saturation at \(f_{max}\) during warm-up; windup and overshoot; anti-windup</td></tr>
@@ -166,7 +203,7 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <p class="add">A fair comparison means identical scenarios, initial conditions and limits for every controller.</p>
 </article>
 
-<article class="item" id="s10"><header class="ih"><span class="num">10</span><h2>Hebrew ↔ English terms</h2></header>
+<article class="item" id="s11"><header class="ih"><span class="num">11</span><h2>Hebrew ↔ English terms</h2></header>
 <table><thead><tr><th>English</th><th style="text-align:right" dir="rtl">עברית</th><th>English</th><th style="text-align:right" dir="rtl">עברית</th></tr></thead><tbody>
 <tr><td>Transfer function</td><td dir="rtl">תמסורת</td><td>State space</td><td dir="rtl">מרחב המצב</td></tr>
 <tr><td>Steady-state error</td><td dir="rtl">שגיאה במצב מתמיד</td><td>Observability</td><td dir="rtl">אובסרבביליות</td></tr>
@@ -177,7 +214,7 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 </tbody></table>
 </article>
 
-<article class="item" id="s11"><header class="ih"><span class="num">11</span><h2>Self-check: answer out loud, without notes</h2></header>
+<article class="item" id="s12"><header class="ih"><span class="num">12</span><h2>Self-check: answer out loud, without notes</h2></header>
 <ol class="qs">
 <li>Why does a P controller leave a steady-state error? Draw the circuit.</li>
 <li>What happens to that error when cooling weakens? Why isn't that the full story?</li>
