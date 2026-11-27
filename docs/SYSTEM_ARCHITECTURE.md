@@ -35,7 +35,7 @@ flowchart LR
 
 | Block | Owner | Inputs | Outputs | Notes |
 |---|---|---|---|---|
-| Summing junction | Role 2 | T_ref, T_meas | e = T_ref − T_meas | Sign convention: e > 0 means the chip is too cool, so raise f |
+| Summing junction | Role 2 | T_ref, T_meas | e = T_ref − T_meas | Sign convention: e > 0 → chip too cool → raise f; e < 0 → chip too hot → lower f. Requires K_p > 0 (positive thermal gain: more f → more heat). Over-temperature protection above T_max (TBD) is a separate safety layer, not part of regulation |
 | Controller | Role 2 (threshold, P, PI); Role 3 (observer-based state feedback) | e (Role 3 also uses the estimate) | f_req | Role 2 controllers use T_meas only |
 | Saturation | TBD (Role 1 or Role 2) | f_req | f = min(max(f_req, f_min), f_max) | Static nonlinearity. f_min and f_max are hardware properties and belong in the shared config |
 | Plant: virtual GPU | Role 1 | f, w(t), faults | T_die (and T_heatsink internally) | 2-node RC thermal model + power model P(f, w) |
@@ -56,4 +56,6 @@ flowchart LR
 ## Open questions for the team
 1. Who owns the saturation block: Role 1 (hardware limit) or Role 2 (controller output)?
 2. Is the sensor part of the Role 1 plant, or a separate module so that Role 4 can inject sensor faults cleanly?
-3. Values and sources for f_min, f_max (Role 1 → PROJECT_SPEC).
+3. Values and sources for f_min, f_max (Role 1 → PROJECT_SPEC). Proposed: 0.5 / 1.3 GHz, see D-001.
+4. What is T_max, and what happens above it (emergency throttle to f_min, alarm, shutdown)? Who owns that safety layer?
+5. Too hot even at f_min (with D-001 limits: cooling fault R_ha > 1.92 K/W): the controller is saturated and can do nothing more. Should Role 4 raise an alarm, and what is the response?
