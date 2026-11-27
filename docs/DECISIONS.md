@@ -47,3 +47,9 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Status: Proposed
 - Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sami (Role 6)
 - Decision and rationale: the keys in PROJECT_SPEC §6 are never renamed or removed without a new decision; new keys may be added. Role 6's plots and tables read them.
+
+## D-009 — Integration tests build controllers from explicit example arguments
+- Status: Proposed: decided by Wasem, notified Emad on 27 Nov 2026 (PR mention)
+- Date / owner / reviewers: 27 Nov 2026 / Wasem (Role 2) / Emad (Role 5)
+- Question and alternatives: `all_controllers()` in `tests/test_integration.py` created every controller with `cls()`. `PController(Kp, f0)` needs arguments, so test collection failed. Alternatives: (a) an explicit dict of example constructor arguments in the test; (b) default values for Kp and f0 in `PController`.
+- Decision and rationale: (a). The test values (Kp = 0.5 GHz/K, f0 = 1.146 GHz) are only for interface checks. No default gain in the controller, so a P controller can never run with a gain nobody chose. A new controller with required arguments must be added to the dict, otherwise the test fails loudly.
