@@ -1,0 +1,11 @@
+# Experiment manifest — template
+- ID / owner / date / commit / environment: TBD
+- Hypothesis and baseline: TBD
+- Config / model version / units: TBD
+- Workload / initial conditions / horizon / dt / solver: TBD
+- Noise and seeds / faults (type, onset, magnitude, duration): TBD
+- Actuator constraints / performance target: TBD
+- Metrics and acceptance criteria (defined before run): TBD
+- Raw output paths / plot paths / reproduction command: TBD
+- Actual result, failed runs, uncertainties: Not run
+- Interpretation, limitations, follow-up: TBD

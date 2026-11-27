@@ -1,0 +1,54 @@
+# Adaptive AI-Accelerator Power & Thermal Management with Fault Detection
+
+Team bonus project, Introduction to Control Theory, Tel Aviv University (semester A 2026–27).
+
+A virtual AI accelerator (GPU) simulated in Python, not a physical chip or a trained AI model. We regulate the chip temperature by adjusting the clock frequency, compare classical and state-space controllers, and detect cooling and sensor faults.
+
+> Status: planning. No code or results yet. Everything in `docs/` marked "proposal" still needs team approval.
+
+## Team
+
+| Role | Workstream | Owner |
+|---|---|---|
+| 1 | Semiconductor & thermal modeling | Sharbel |
+| 2 | Classical control (threshold, P, PI) | Wasem |
+| 3 | State-space & modern control (observer, state feedback) | Ewan |
+| 4 | Fault detection & reliability | Rawi |
+| 5 | Software & simulation integration | Emad |
+| 6 | Hardware validation & performance | Sami |
+
+Each role has one owner, and everyone helps everyone. Full definitions: [docs/ROLES.md](docs/ROLES.md).
+
+## Documents
+
+| File | What it is | Status |
+|---|---|---|
+| [docs/TEAM_STATUS.md](docs/TEAM_STATUS.md) | Owners, progress, dependencies, open items | Live |
+| [docs/ROLES.md](docs/ROLES.md) | Official role definitions (from the kickoff deck) | Agreed |
+| [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | Block diagram, signals, who owns which block | Proposal |
+| [docs/WORKLOAD_SCENARIOS.md](docs/WORKLOAD_SCENARIOS.md) | Test scenarios S1–S4 with effort and relevance | Proposal |
+| [docs/MEETING_AGENDA.md](docs/MEETING_AGENDA.md) | Open questions for the next meeting | For discussion |
+| [docs/DEFENSE_PREP.md](docs/DEFENSE_PREP.md) | Likely presentation questions, by block and topic | Draft |
+| [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) | The single technical spec: model, units, targets, interfaces | Empty template |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Log of team decisions | Empty template |
+| [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | Template for each simulation experiment | Template |
+
+## Source of truth
+Official course notices > `DECISIONS.md` > `PROJECT_SPEC.md` > `TEAM_STATUS.md` > the AI skill's proposed defaults. Change the spec and decisions first, then code.
+
+## Conventions (proposed)
+- Error: `e = T_ref − T_meas`. Positive error (chip too cool) → increase frequency.
+- SI units in code: s, W, J, Hz. Temperature in °C, temperature differences in K.
+- The observer and anti-windup use the applied frequency (after saturation), not the requested one.
+
+## AI assistant setup (optional)
+The team's AI skill is in `.claude/skills/ai-accelerator-control/`.
+- **Claude Code:** picks it up automatically from this folder. Use `/ai-accelerator-control` or ask for the skill by name.
+- **Claude web/desktop:** zip the `ai-accelerator-control` folder and upload it on the Skills page (Plugins section in the desktop app).
+- Course rule: projects mostly produced by AI that the team can't explain get zero. Use AI to learn and check, record where it helped, and make sure you can explain everything you commit.
+
+## Course materials
+TAU course PDFs (tutorials, formula sheet, syllabus) are not in this repo and are git-ignored. Share them only inside the team.
+
+## Code layout
+To be defined by Role 5 (Emad) together with the interfaces in `PROJECT_SPEC.md`.

@@ -1,0 +1,21 @@
+# Course materials: TAU originals, team-only. Never commit them, even to a private repo, unless the team agrees.
+course-materials/
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Simulation outputs (commit only curated results)
+results/raw/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
