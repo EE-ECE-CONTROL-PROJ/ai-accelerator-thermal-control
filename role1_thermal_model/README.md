@@ -24,6 +24,14 @@ Parameters:
 
 This is a simplified educational power model.
 
+Actuator limits (D-001, Proposed 27 Nov 2026, illustrative):
+- F_MIN = 0.5 GHz
+- F_MAX = 1.3 GHz
+
+saturate_frequency(f_requested) clips the controller's requested
+frequency to [F_MIN, F_MAX]. Controllers and observers use the
+returned (applied) frequency.
+
 ### 3. Thermal Model
 
 The model contains two thermal states:
@@ -91,6 +99,9 @@ thermal_model.py provides:
 
 calculate_power(workload, frequency)
     Returns electrical power in Watts.
+
+saturate_frequency(f_requested)
+    Returns the applied frequency, clipped to [F_MIN, F_MAX] [GHz].
 
 thermal_step(Td, Th, power, dt, rha=None)
     Returns updated die and heatsink temperatures.

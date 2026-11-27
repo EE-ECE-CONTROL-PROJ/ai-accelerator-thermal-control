@@ -1,9 +1,13 @@
 
+import pytest
+
 from thermal_model import calculate_power, thermal_step
 
 dt = 0.1
 total_time = 600
 
+
+@pytest.mark.parametrize("rha", [0.5, 0.7])
 def test_cooling(rha):
     Td = 25.0
     Th = 25.0
@@ -30,7 +34,7 @@ def test_cooling(rha):
     print("TEST PASSED\n")
 
 
-test_cooling(0.5)
-test_cooling(0.7)
-
-print("All thermal model tests passed!")
+if __name__ == "__main__":
+    test_cooling(0.5)
+    test_cooling(0.7)
+    print("All thermal model tests passed!")

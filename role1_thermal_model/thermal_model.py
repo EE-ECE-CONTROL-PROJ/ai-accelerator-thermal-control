@@ -7,6 +7,25 @@ P_IDLE = 10.0   # Idle power [W]
 K = 50.0        # Dynamic power coefficient [W]
 F_REF = 1.0     # Reference frequency [GHz]
 
+# Actuator (clock frequency) limits - D-001, Proposed by Wasem 27 Nov 2026.
+# Illustrative values chosen for this model, not a real GPU specification.
+F_MIN = 0.5     # Minimum clock frequency [GHz]
+F_MAX = 1.3     # Maximum clock frequency [GHz]
+
+
+def saturate_frequency(f_requested):
+    """
+    Clip the requested frequency to the hardware range [F_MIN, F_MAX].
+
+    f_requested: frequency asked for by the controller [GHz]
+    returns: frequency actually applied to the GPU [GHz]
+
+    Controllers and observers should use the returned (applied)
+    frequency, not the requested one.
+    """
+
+    return min(max(f_requested, F_MIN), F_MAX)
+
 
 def calculate_power(workload, frequency):
     """

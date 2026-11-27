@@ -6,40 +6,46 @@ from thermal_model import (
     TA
 )
 
-# Test conditions
-Td = 50.0
-Th = 40.0
-power = 60.0
-dt = 0.1
-rha = 0.5
 
-# Method 1: Original thermal model
-Td_next, Th_next = thermal_step(
-    Td, Th, power, dt, rha=rha
-)
+def test_state_space_matches_thermal_step():
+    # Test conditions
+    Td = 50.0
+    Th = 40.0
+    power = 60.0
+    dt = 0.1
+    rha = 0.5
 
-# Method 2: State-space model
-A, B = state_space_matrices(rha=rha)
-C, D = output_matrices()
+    # Method 1: Original thermal model
+    Td_next, Th_next = thermal_step(
+        Td, Th, power, dt, rha=rha
+    )
 
-x = [Td - TA, Th - TA]
+    # Method 2: State-space model
+    A, B = state_space_matrices(rha=rha)
+    C, D = output_matrices()
 
-dx1 = A[0][0]*x[0] + A[0][1]*x[1] + B[0][0]*power
-dx2 = A[1][0]*x[0] + A[1][1]*x[1] + B[1][0]*power
+    x = [Td - TA, Th - TA]
 
-Td_state = TA + x[0] + dt*dx1
-Th_state = TA + x[1] + dt*dx2
+    dx1 = A[0][0]*x[0] + A[0][1]*x[1] + B[0][0]*power
+    dx2 = A[1][0]*x[0] + A[1][1]*x[1] + B[1][0]*power
 
-# Compare both models
-assert abs(Td_next - Td_state) < 1e-9
-assert abs(Th_next - Th_state) < 1e-9
+    Td_state = TA + x[0] + dt*dx1
+    Th_state = TA + x[1] + dt*dx2
 
-print("State-space consistency: PASS")
+    # Compare both models
+    assert abs(Td_next - Td_state) < 1e-9
+    assert abs(Th_next - Th_state) < 1e-9
 
-# Check output equation
-y = C[0][0]*x[0] + C[0][1]*x[1] + D[0][0]*power
+    print("State-space consistency: PASS")
 
-assert abs((y + TA) - Td) < 1e-9
+    # Check output equation
+    y = C[0][0]*x[0] + C[0][1]*x[1] + D[0][0]*power
 
-print("Sensor output: PASS")
-print("All integration tests passed!")
+    assert abs((y + TA) - Td) < 1e-9
+
+    print("Sensor output: PASS")
+
+
+if __name__ == "__main__":
+    test_state_space_matches_thermal_step()
+    print("All integration tests passed!")
