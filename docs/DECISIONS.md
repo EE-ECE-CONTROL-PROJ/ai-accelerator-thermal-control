@@ -54,7 +54,7 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Question and alternatives: `all_controllers()` in `tests/test_integration.py` created every controller with `cls()`. `PController(Kp, f0)` needs arguments, so test collection failed. Alternatives: (a) an explicit dict of example constructor arguments in the test; (b) default values for Kp and f0 in `PController`.
 - Decision and rationale: (a). The test values (Kp = 0.5 GHz/K, f0 = 1.146 GHz) are only for interface checks. No default gain in the controller, so a P controller can never run with a gain nobody chose. A new controller with required arguments must be added to the dict, otherwise the test fails loudly.
 
-## D-009 — All shared numbers live in one file, `params.py`
+## D-010 — All shared numbers live in one file, `params.py`
 - Status: Proposed (needs team approval at the next meeting)
 - Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sharbel (Role 1), Wasem (Role 2), whole team
 - Question and alternatives: numbers were spread out (plant parameters and frequency limits in `thermal_model.py`, T_REF and DT in the simulator, 75 °C again in `controllers.py`). Alternatives: leave them where they are; or one shared file.

@@ -17,7 +17,7 @@ P and PI controllers come next, after the gain design on paper
 """
 
 from plant import F_MIN, F_MAX
-from params import T_REF  # shared target temperature (D-009); plant.py puts params on the path
+from params import T_REF  # shared target temperature (D-010); plant.py puts params on the path
 
 
 class Controller:

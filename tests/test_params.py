@@ -1,4 +1,4 @@
-"""params.py is the one home for shared numbers (proposal D-009).  Owner: Emad (Role 5).
+"""params.py is the one home for shared numbers (proposal D-010).  Owner: Emad (Role 5).
 
 These tests check that every module reads the SAME numbers from params.py,
 so nobody ends up with a private copy that silently drifts.

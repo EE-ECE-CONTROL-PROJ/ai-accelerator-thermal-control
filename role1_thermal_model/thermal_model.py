@@ -3,7 +3,7 @@
 # Role 1: Semiconductor & Thermal Modeling
 
 # All numbers (power model, frequency limits, thermal parameters) now live in
-# the shared params.py at the repo root (proposal D-009). The values are
+# the shared params.py at the repo root (proposal D-010). The values are
 # unchanged; they are imported here so `from thermal_model import RHA` etc.
 # keeps working everywhere.
 import os

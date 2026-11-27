@@ -65,7 +65,7 @@ TAU course PDFs (tutorials, formula sheet, syllabus) are not in this repo and ar
 | `role3_state_space/` | Role 3, Ewan | observer, observer-based state feedback (to create) |
 | `role4_fault_detection/` | Role 4, Rawi | fault injection, residual detector (to create) |
 | `role6_validation/` | Role 6, Sami | benchmarks, comparison plots, validation report (to create) |
-| `params.py` | whole team (proposal D-009) | every shared number: plant parameters, frequency limits, T_ref, dt |
+| `params.py` | whole team (proposal D-010) | every shared number: plant parameters, frequency limits, T_ref, dt |
 | `simulator/` | Role 5, Emad | shared simulation loop (from Wasem's), sensor, observer and detector slots |
 | `tests/`, `requirements.txt`, `pytest.ini`, `.github/workflows/`, `CONTRIBUTING.md` | Role 5, Emad | integration tests, environment, CI, Git rules |
 | `docs/PROJECT_SPEC.md`, `docs/DECISIONS.md` | whole team (Role 5, Emad, keeps them up to date) | spec and decisions; changes need team approval |

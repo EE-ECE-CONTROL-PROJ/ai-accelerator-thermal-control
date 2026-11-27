@@ -1,4 +1,4 @@
-"""params.py: every shared number in the project lives here (proposal D-009).  Owner: whole team.
+"""params.py: every shared number in the project lives here (proposal D-010).  Owner: whole team.
 
 Each number keeps its original owner and source; this file only gives them one home,
 so a change here reaches every module at once. Change a value only through a reviewed PR,

@@ -27,7 +27,7 @@ import numpy as np
 from simulator.plant_link import calculate_power, thermal_step, saturate_frequency, F_MIN
 from simulator.sensor import IdealSensor
 
-from params import T_REF, DT  # noqa: E402  (target 75 degC and step 0.1 s, D-009)
+from params import T_REF, DT  # noqa: E402  (target 75 degC and step 0.1 s, D-010)
 
 LOG_KEYS = ("t", "Td", "Th", "T_meas", "e", "f_req", "f_applied", "P", "W", "rha",
             "Td_hat", "Th_hat", "residual", "alarm")
