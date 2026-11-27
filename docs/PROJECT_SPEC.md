@@ -11,7 +11,7 @@ Sections marked TBD belong to other roles and are left for them.
 - Course requirements / latest notice: TBD
 - Research question and baseline hypotheses: TBD
 
-## 2. Plant (Role 1)
+## 2. Plant (Role 1, Sharbel)
 - Model: 2-node RC network, die → heatsink → ambient. Code: `role1_thermal_model/thermal_model.py`.
   - `C_d dT_d/dt = P − (T_d − T_h)/R_dh`
   - `C_h dT_h/dt = (T_d − T_h)/R_dh − (T_h − T_a)/R_ha`
@@ -39,7 +39,7 @@ Sections marked TBD belong to other roles and are left for them.
 Rule: each role writes its module to these signatures, so the simulator can run any combination
 without anyone editing anyone else's code.
 
-### 4.1 Plant (Role 1), already on main
+### 4.1 Plant (Role 1, Sharbel), already on main
 ```python
 calculate_power(workload, frequency) -> power_W
 thermal_step(Td, Th, power, dt, rha=None) -> (Td_next, Th_next)
@@ -50,7 +50,7 @@ output_matrices() -> (C, D)
 Other modules import the plant only through `role2_classical_control/plant.py` today. Once the
 layout in section 8 is agreed, that single import point moves to the shared simulator.
 
-### 4.2 Controller (Roles 2 and 3), already on main
+### 4.2 Controller (Role 2, Wasem; Role 3, Ewan), already on main
 ```python
 class Controller:
     name: str
@@ -61,7 +61,7 @@ class Controller:
 - Sign: `e = T_ref − T_meas`; e > 0 (too cool) → raise f.
 - Return the requested value; the simulator saturates it.
 - Same inputs after `reset()` must give the same outputs (no hidden randomness or globals).
-- **Proposed extension for Role 3** (D-004): `update(self, T_ref, T_meas, dt, x_hat=None)`.
+- **Proposed extension for Role 3 (Ewan)** (D-004): `update(self, T_ref, T_meas, dt, x_hat=None)`.
   `x_hat = [Td_hat, Th_hat]` in °C, or None when no observer runs. Role 2 controllers ignore it,
   so adding it breaks nothing.
 
@@ -74,7 +74,7 @@ class Sensor:
 ```
 Until it exists, the simulator uses the ideal sensor `T_meas = Td`.
 
-### 4.4 Observer (Role 3, to write)
+### 4.4 Observer (Role 3, Ewan, to write)
 ```python
 class Observer:
     def reset(self, Td0, Th0) -> None               # initial guess, °C
@@ -85,7 +85,7 @@ class Observer:
   W (or the power P) is defensible. Without it the observer cannot tell a load change from a
   fault. Decide with Roles 3 and 4.
 
-### 4.5 Fault detector (Role 4, to write)
+### 4.5 Fault detector (Role 4, Rawi, to write)
 ```python
 class Detector:
     def reset(self) -> None
@@ -125,7 +125,7 @@ use what the chip actually got; the plant only ever sees the saturated frequency
 
 ## 6. Log schema
 `run_simulation(...)` returns a dict of numpy arrays, one value per time step, same keys for
-every run (Role 6's plots and tables depend on these names):
+every run (Sami's (Role 6) plots and tables depend on these names):
 
 | Key | Unit | Meaning |
 |---|---|---|

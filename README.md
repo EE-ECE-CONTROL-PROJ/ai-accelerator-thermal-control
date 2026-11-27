@@ -58,13 +58,14 @@ TAU course PDFs (tutorials, formula sheet, syllabus) are not in this repo and ar
     pytest                                                # runs every role's tests from the repo root
 
 ## Code layout
-| Folder | Owner | What |
+| Folder / file | Owner | What |
 |---|---|---|
-| `role1_thermal_model/` | Sharbel | plant: power model, thermal step, saturation, state-space matrices |
-| `role2_classical_control/` | Wasem | controllers, scenarios S1–S4, simulation loop |
-| `role3_state_space/` | Ewan | observer, state feedback (to create) |
-| `role4_fault_detection/` | Rawi | sensor faults, detector (to create) |
-| `role6_validation/` | Sami | benchmarks, plots, report (to create) |
-| `tests/` | Emad | integration tests across modules |
+| `role1_thermal_model/` | Role 1, Sharbel | plant: power model, thermal step, saturation, state-space matrices |
+| `role2_classical_control/` | Role 2, Wasem | controllers (threshold, P, PI), scenarios S1–S4, simulation loop |
+| `role3_state_space/` | Role 3, Ewan | observer, observer-based state feedback (to create) |
+| `role4_fault_detection/` | Role 4, Rawi | fault injection, residual detector (to create) |
+| `role6_validation/` | Role 6, Sami | benchmarks, comparison plots, validation report (to create) |
+| `tests/`, `requirements.txt`, `pytest.ini`, `.github/workflows/`, `CONTRIBUTING.md` | Role 5, Emad | integration tests, environment, CI, Git rules |
+| `docs/PROJECT_SPEC.md`, `docs/DECISIONS.md` | whole team (Role 5, Emad, keeps them up to date) | spec and decisions; changes need team approval |
 
 Interfaces every module follows: [PROJECT_SPEC.md §4–6](docs/PROJECT_SPEC.md).
