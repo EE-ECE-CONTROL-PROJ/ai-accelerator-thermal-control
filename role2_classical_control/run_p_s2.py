@@ -1,7 +1,7 @@
 """
 P controller on S2: compare Wasem's predicted steady-state error with the simulation.
 
-Prediction (linear model around W0 = 0.8, normal cooling, see STUDY_NOTES §9):
+Prediction (linear model around W0 = 0.8, normal cooling, see STUDY_NOTES §11):
     e_ss = - dW * P_T(0) * d / (1 + Kp * g * P_T(0))
     with P_T(0) = 0.8 K/W, g = 91.65 W/GHz, d = 65.6 W, dW = 0.2
 

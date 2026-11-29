@@ -51,3 +51,12 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Date / owner / reviewers: 27 Nov 2026 / Wasem (Role 2) / Emad (Role 5)
 - Question and alternatives: `all_controllers()` in `tests/test_integration.py` created every controller with `cls()`. `PController(Kp, f0)` needs arguments, so test collection failed. Alternatives: (a) an explicit dict of example constructor arguments in the test; (b) default values for Kp and f0 in `PController`.
 - Decision and rationale: (a). The test values (Kp = 0.5 GHz/K, f0 = 1.146 GHz) are only for interface checks. No default gain in the controller, so a P controller can never run with a gain nobody chose. A new controller with required arguments must be added to the dict, otherwise the test fails loudly.
+
+## D-010 — PI controller gains and anti-windup (Role 2)
+- Status: Proposed: decided by Wasem, notified Emad on 29 Nov 2026
+- Date / owner / reviewers: 29 Nov 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)
+- Question and alternatives: PI gains and windup handling. Kp kept at 0.5 GHz/K (one change at a time vs P). Ki candidates 0.01, 0.05, 0.12, 0.5, 1.2 GHz/(K·s). Anti-windup: none, freeze whenever saturated, or conditional clamping.
+- Decision and rationale: f_req = f0 + Kp·e + Ki·∫e dt with f0 = 1.146 GHz, Kp = 0.5 GHz/K, Ki = 0.12 GHz/(K·s); conditional clamping (freeze only if f_try > F_MAX and e > 0, or f_try < F_MIN and e < 0). Routh: stable for every Ki > 0; final value theorem: e_ss = 0 for S2 and S4. Ki = 0.12 puts the PI zero at 0.24 rad/s ≈ ω_c/10: phase margin 94° → 88°, same 0.5 s sensor-delay tolerance as P, S2 error gone in 7 s. Ki = 0.5 is faster (1.9 s) but loses 15° of margin and degrades with noise plus delay. Without anti-windup every PI overshoots S1 by 11–18 K; with clamping 0.048 K.
+- Evidence and source: docs/STUDY_NOTES.md §12 (derivation, margins, simulated comparison); role2_classical_control/run_pi.py. All results simulated with an ideal sensor (robustness runs with assumed 0.2 K noise and 0.3 s delay).
+- Impact on APIs, model, experiments: new `PIController(Kp, Ki, f0, anti_windup=True)` in role2_classical_control/controllers.py, same interface (D-004). tests/test_integration.py needs `"PIController": (0.5, 0.12, 1.146)` in `example_args` (D-009), owner Emad. Recheck Kp and Ki when the sensor model (noise, delay) is agreed.
+- Spec version / commit: not yet in PROJECT_SPEC.md

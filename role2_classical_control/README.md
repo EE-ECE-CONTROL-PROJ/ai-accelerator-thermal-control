@@ -7,12 +7,13 @@ Owner: Wasem. Code written with AI assistance (Claude); design decisions and gai
 | File | What it does |
 |---|---|
 | `plant.py` | The only place that imports Sharbel's plant (`role1_thermal_model/`) |
-| `controllers.py` | Common interface (`reset`, `update`, `applied`) + `ConstantFrequency`, `ThresholdController`, `PController`, `operating_frequency()`. PI comes next |
+| `controllers.py` | Common interface (`reset`, `update`, `applied`) + `ConstantFrequency`, `ThresholdController`, `PController`, `PIController` (conditional-clamping anti-windup), `operating_frequency()` |
 | `scenarios.py` | S1–S4 as W(t), R_ha(t) and initial temperatures |
 | `simulation.py` | The loop: measure → control → saturate → power → plant |
 | `run_baseline.py` | Open loop at F_MAX: the "why we need control" plot |
 | `run_p_s2.py` | P controller on S2: predicted vs simulated steady-state error |
-| `test_role2.py` | Checks: formula steady state, saturation, threshold direction, fault injection |
+| `run_pi.py` | PI vs P on S1 (with and without anti-windup), S2 and S4; saves `results/pi_*.png` |
+| `test_role2.py` | Checks: formula steady state, saturation, threshold direction, fault injection, P error, PI zero error, clamping logic, anti-windup on S1 |
 
 Run from this folder: `python run_baseline.py` and `python -m pytest`.
 
@@ -46,6 +47,21 @@ Prediction: Wasem's linear analysis, $e_{ss} = -\Delta W\,P_T(0)\,d/(1+K_p g P_T
 
 **Chosen gain (Wasem, 27 Nov 2026): Kp = 0.5 GHz/K**, f0 = 1.146 GHz (design point W0 = 0.8, normal cooling). Meets |e_ss| ≤ 1 K for S2 (−0.24 K) and S4 (−0.49 K), settles in ≈13 s, ≈6–8× below the sampling limit. Full reasoning: STUDY_NOTES §11, step 5.
 
+### PI controller (S1, S2, S4)
+
+**Chosen gains (Wasem, 29 Nov 2026): Kp = 0.5 GHz/K (unchanged), Ki = 0.12 GHz/(K·s)**, f0 = 1.146 GHz, conditional-clamping anti-windup (freeze the integrator only if f_try > F_MAX and e > 0, or f_try < F_MIN and e < 0). D-010 (Proposed). Full design (Routh, final value theorem, margins, candidates, robustness): STUDY_NOTES §12.
+
+| Scenario | P | PI |
+|---|---|---|
+| S2 burst: peak rise / final error | 0.236 K / −0.236 K | 0.197 K / 0 (within 0.05 K after 7 s) |
+| S4 cooling fault: peak / final error | 0.491 K / −0.491 K | 0.034 K / 0 |
+| S1 cold start: overshoot | 0.236 K (offset) | 0.048 K (17.2 K without anti-windup) |
+| Phase margin / delay margin after burst (linear) | 93.7° / 0.64 s | 88.4° / 0.60 s |
+
+Simulated, ideal sensor. Recheck the gains when the sensor model (noise, delay) is agreed.
+
+AI use: the PI code, tests, comparison script and robustness runs were written with Claude. The derivations (loop gain, characteristic polynomial, Routh, final value theorem), the Ki candidates, the clamping rule and the gain choice are Wasem's.
+
 ## Be able to explain
 
 1. Why the measurement is taken *before* `thermal_step` in each step, and what changes if it's taken after.
@@ -56,3 +72,7 @@ Prediction: Wasem's linear analysis, $e_{ss} = -\Delta W\,P_T(0)\,d/(1+K_p g P_T
 6. Why the prediction and the simulation differ by ~15%.
 7. Why Routh says "stable for any Kp > 0" but the simulation oscillates above Kp ≈ 4 GHz/K.
 8. Why Kp = 0.5 and not 2 (margin, noise, P is only the baseline).
+9. Why PI removes the error (pole at s = 0, final value theorem) and why that needs Routh first.
+10. The clamping rule in `PIController.update()`, and why it checks the sign of e.
+11. Why `f_try` > F_MAX gives the same information as `f_applied` < `f_req`.
+12. Why Ki = 0.12 and not 0.5, and which gain to change if the sensor is noisy.
