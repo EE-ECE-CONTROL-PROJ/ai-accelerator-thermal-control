@@ -21,6 +21,7 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sharbel (Role 1), Wasem (Role 2)
 - Question and alternatives: README proposed Hz in code; every module on main uses GHz.
 - Decision and rationale: keep GHz in code, write the unit in every docstring and log key description. Changing to Hz now would touch every file for no control benefit.
+- Review: Wasem (Role 2) confirmed GHz on 29 Nov 2026; README updated to GHz. Status left for the owner to change (Accepted needs team approval).
 
 ## D-004 — Controller interface
 - Status: Proposed
