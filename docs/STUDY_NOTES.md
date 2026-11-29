@@ -1,6 +1,6 @@
 # Keeping an AI Chip Cool: Feedback Control of a Virtual GPU
 
-Study notes for the team project "Adaptive AI-Accelerator Power & Thermal Management with Fault Detection" · Introduction to Control Theory · Tel Aviv University, semester A 2026–27. Written and maintained by Wasem Bkriya (Role 2, classical control) · Version of 29 Nov 2026 · Work in progress. A formatted version with figures exists as STUDY_NOTES.pdf (last rebuilt 27 Nov; it does not yet include §12).
+Study notes for the team project "Adaptive AI-Accelerator Power & Thermal Management with Fault Detection" · Introduction to Control Theory · Tel Aviv University, semester A 2026–27. Written and maintained by Wasem Bkriya (Role 2, classical control) · Version of 29 Nov 2026 · Work in progress. A formatted version with figures exists as STUDY_NOTES.pdf (rebuilt 29 Nov, includes §12).
 
 **About this booklet.** For anyone who wants to understand the project without access to the team's code or files. It assumes only basic control theory (transfer functions, poles, block diagrams, steady-state error); every other term is defined where it first appears and in Appendix A. These are learning notes, not the project report, and they are unfinished: the P and PI controllers are complete, the observer and later parts are still to come. Part I explains the problem, Part II builds the model, Part III designs the controllers, Part IV lists assumptions and next steps. In ten minutes: read sections 1, 2 and the summaries at the end of sections 11 and 12.
 
