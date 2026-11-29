@@ -49,7 +49,7 @@ Prediction: Wasem's linear analysis, $e_{ss} = -\Delta W\,P_T(0)\,d/(1+K_p g P_T
 
 ### PI controller (S1, S2, S4)
 
-**Chosen gains (Wasem, 29 Nov 2026): Kp = 0.5 GHz/K (unchanged), Ki = 0.12 GHz/(K·s)**, f0 = 1.146 GHz, conditional-clamping anti-windup (freeze the integrator only if f_try > F_MAX and e > 0, or f_try < F_MIN and e < 0). D-010 (Proposed). Full design (Routh, final value theorem, margins, candidates, robustness): STUDY_NOTES §12.
+**Chosen gains (Wasem, 29 Nov 2026): Kp = 0.5 GHz/K (unchanged), Ki = 0.12 GHz/(K·s)**, f0 = 1.146 GHz, conditional-clamping anti-windup (freeze the integrator only if f_try > F_MAX and e > 0, or f_try < F_MIN and e < 0). D-011 (Proposed). Full design (Routh, final value theorem, margins, candidates, robustness): STUDY_NOTES §12.
 
 | Scenario | P | PI |
 |---|---|---|

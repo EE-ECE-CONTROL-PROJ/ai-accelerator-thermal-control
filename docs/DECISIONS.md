@@ -52,7 +52,7 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Question and alternatives: `all_controllers()` in `tests/test_integration.py` created every controller with `cls()`. `PController(Kp, f0)` needs arguments, so test collection failed. Alternatives: (a) an explicit dict of example constructor arguments in the test; (b) default values for Kp and f0 in `PController`.
 - Decision and rationale: (a). The test values (Kp = 0.5 GHz/K, f0 = 1.146 GHz) are only for interface checks. No default gain in the controller, so a P controller can never run with a gain nobody chose. A new controller with required arguments must be added to the dict, otherwise the test fails loudly.
 
-## D-010 — PI controller gains and anti-windup (Role 2)
+## D-011 — PI controller gains and anti-windup (Role 2)
 - Status: Proposed: decided by Wasem, notified Emad on 29 Nov 2026
 - Date / owner / reviewers: 29 Nov 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)
 - Question and alternatives: PI gains and windup handling. Kp kept at 0.5 GHz/K (one change at a time vs P). Ki candidates 0.01, 0.05, 0.12, 0.5, 1.2 GHz/(K·s). Anti-windup: none, freeze whenever saturated, or conditional clamping.

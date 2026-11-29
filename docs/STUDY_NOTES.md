@@ -453,7 +453,7 @@ Sources: Routh, תרגול 1; final value theorem, תרגול 3 and the formula 
 | Sensor | Ideal (no noise, bias, delay) | *[assumption]*; sensor model to be agreed |
 | Scenario numbers | Workload levels, event at 1000 s, fault size | *[placeholders]* (§10) |
 | P controller | $K_p=0.5$ GHz/K, $f_0=1.146$ GHz | *[Role 2 decision]* (§11) |
-| PI controller | $K_p=0.5$ GHz/K, $K_i=0.12$ GHz/(K·s), $f_0=1.146$ GHz, conditional clamping | *[Role 2 decision]* (§12; DECISIONS.md D-010); recheck with the agreed sensor model |
+| PI controller | $K_p=0.5$ GHz/K, $K_i=0.12$ GHz/(K·s), $f_0=1.146$ GHz, conditional clamping | *[Role 2 decision]* (§12; DECISIONS.md D-011); recheck with the agreed sensor model |
 
 **Still to be decided:** a safety limit $T_{max}$ and the response above it (over-temperature protection is a separate layer from regulation); what happens when the chip is too hot even at $f_{min}$ (cooling fault $R_{ha}>1.92$ K/W: frequency alone can't fix it, fault detection must alarm); a sensor model (noise, delay), which also decides whether $K_p$, $K_i$ need a recheck.
 
