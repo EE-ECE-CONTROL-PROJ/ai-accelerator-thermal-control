@@ -40,7 +40,7 @@ Official course notices > `DECISIONS.md` > `PROJECT_SPEC.md` > `TEAM_STATUS.md` 
 
 ## Conventions (proposed)
 - Error: `e = T_ref − T_meas`. Positive error (chip too cool) → increase frequency.
-- SI units in code: s, W, J, Hz. Temperature in °C, temperature differences in K.
+- SI units in code: s, W, J, GHz. Temperature in °C, temperature differences in K.
 - The observer and anti-windup use the applied frequency (after saturation), not the requested one.
 
 ## AI assistant setup (optional)

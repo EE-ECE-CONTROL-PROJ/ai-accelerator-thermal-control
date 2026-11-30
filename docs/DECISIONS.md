@@ -33,10 +33,8 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
 - Decision and rationale: measure → estimate → detect → control → saturate → power → plant (PROJECT_SPEC §5). The order sets the effective delay in the loop, so it is a control decision, not just a coding one.
 
-## D-006 — This repo is the team repo
-- Status: Proposed
-- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / whole team
-- Decision and rationale: keep working in wasembkriya/ai-accelerator-thermal-control (resolves the TEAM_STATUS open item). It already holds the docs and Role 1–2 code.
+## D-006 — This repo is the team repo (DONE)
+outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus CONTRIBUTING and PROJECT_SPEC links fixed.
 
 ## D-007 — Git workflow and CI
 - Status: Proposed
@@ -61,3 +59,12 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Decision and rationale: one file, `params.py` at the repo root, holds every physical constant, the actuator limits, the target temperature and the time step. Values unchanged. `thermal_model.py` re-exports them, so every existing import keeps working. When Sharbel changes a parameter, every module picks it up from one place, and the PR shows exactly which number changed.
 - Not included (on purpose): controller gains (design choices of Role 2/3, stay with the controller) and scenario numbers (workload levels, event times; stay in `scenarios.py` until WORKLOAD_SCENARIOS is agreed).
 - Impact: new parameters (e.g. T_max, detector thresholds) are added to `params.py`. Changing a value needs a reviewed PR.
+
+## D-011 — PI controller gains and anti-windup (Role 2)
+- Status: Proposed: decided by Wasem, notified Emad on 29 Nov 2026
+- Date / owner / reviewers: 29 Nov 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)
+- Question and alternatives: PI gains and windup handling. Kp kept at 0.5 GHz/K (one change at a time vs P). Ki candidates 0.01, 0.05, 0.12, 0.5, 1.2 GHz/(K·s). Anti-windup: none, freeze whenever saturated, or conditional clamping.
+- Decision and rationale: f_req = f0 + Kp·e + Ki·∫e dt with f0 = 1.146 GHz, Kp = 0.5 GHz/K, Ki = 0.12 GHz/(K·s); conditional clamping (freeze only if f_try > F_MAX and e > 0, or f_try < F_MIN and e < 0). Routh: stable for every Ki > 0; final value theorem: e_ss = 0 for S2 and S4. Ki = 0.12 puts the PI zero at 0.24 rad/s ≈ ω_c/10: phase margin 94° → 88°, same 0.5 s sensor-delay tolerance as P, S2 error gone in 7 s. Ki = 0.5 is faster (1.9 s) but loses 15° of margin and degrades with noise plus delay. Without anti-windup every PI overshoots S1 by 11–18 K; with clamping 0.048 K.
+- Evidence and source: docs/STUDY_NOTES.md §12 (derivation, margins, simulated comparison); role2_classical_control/run_pi.py. All results simulated with an ideal sensor (robustness runs with assumed 0.2 K noise and 0.3 s delay).
+- Impact on APIs, model, experiments: new `PIController(Kp, Ki, f0, anti_windup=True)` in role2_classical_control/controllers.py, same interface (D-004). `"PIController": (0.5, 0.12, 1.146)` was added to `example_args` in tests/test_integration.py by Emad in #18 (D-009); with it the full suite passes. Recheck Kp and Ki when the sensor model (noise, delay) is agreed.
+- Spec version / commit: not yet in PROJECT_SPEC.md
