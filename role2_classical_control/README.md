@@ -13,7 +13,8 @@ Owner: Wasem. Code written with AI assistance (Claude); design decisions and gai
 | `run_baseline.py` | Open loop at F_MAX: the "why we need control" plot |
 | `run_p_s2.py` | P controller on S2: predicted vs simulated steady-state error |
 | `run_pi.py` | PI vs P on S1 (with and without anti-windup), S2 and S4; saves `results/pi_*.png` |
-| `test_role2.py` | Checks: formula steady state, saturation, threshold direction, fault injection, P error, PI zero error, clamping logic, anti-windup on S1 |
+| `run_compare.py` | Threshold vs P vs PI on S1–S4, same scenarios; saves `results/compare_temperature.png`, `results/compare_frequency.png`, `results/compare_metrics.csv` |
+| `test_role2.py` | Checks: formula steady state, saturation, threshold direction, fault injection, P error, PI zero error, clamping logic, anti-windup on S1, comparison (threshold band and chatter, PI smallest final error) |
 
 Run from this folder: `python run_baseline.py` and `python -m pytest`.
 
@@ -62,6 +63,35 @@ Simulated, ideal sensor. Recheck the gains when the sensor model (noise, delay) 
 
 AI use: the PI code, tests, comparison script and robustness runs were written with Claude. The derivations (loop gain, characteristic polynomial, Routh, final value theorem), the Ki candidates, the clamping rule and the gain choice are Wasem's.
 
+### Comparison: threshold vs P vs PI on S1–S4
+
+`python run_compare.py`. Same plant, saturation, dt = 0.1 s and scenarios for all three. Threshold: h = 1.0 K between F_MIN and F_MAX (the default band, **not tuned yet: Wasem to choose h**). P and PI: the gains above. Metrics from the event onward (S2–S4) or over the whole run (S1). Full numbers: `results/compare_metrics.csv`.
+
+| Scenario | Controller | Max over T_ref [K] | Final \|e\| [K] | f switches | Mean f [GHz] | Energy [kJ] |
+|---|---|---|---|---|---|---|
+| S1 cold start | Threshold | 1.143 | 0.541 | 619 | 0.973 | 52.02 |
+| | P | 0.236 | 0.236 | 3 | 1.049 | 52.23 |
+| | PI | 0.048 | 0.000 | 2 | 1.047 | 52.01 |
+| S2 burst | Threshold | 1.119 | 0.541 | 667 | 0.945 | 50.01 |
+| | P | 0.236 | 0.236 | 4 | 1.028 | 50.25 |
+| | PI | 0.197 | 0.000 | 4 | 1.025 | 50.00 |
+| S3 heavy-light-heavy | Threshold | 1.143 | 0.542 | 643 | 1.073 | 65.22 |
+| | P | 0.236 | 0.236 | 7 | 1.126 | 65.46 |
+| | PI | 0.042 | 0.000 | 6 | 1.124 | 65.23 |
+| S4 cooling fault | Threshold | 1.206 | 0.550 | 628 | 0.810 | 40.31 |
+| | P | 0.491 | 0.491 | 0 | 0.904 | 40.67 |
+| | PI | 0.034 | 0.000 | 0 | 0.898 | 40.26 |
+
+Measured facts (simulated, ideal sensor):
+- The threshold controller keeps T_d inside about ±1.2 K of T_ref but switches between 0.5 and 1.3 GHz roughly every 1.2–1.3 s (600+ switches per run).
+- With about the same energy, the threshold controller's mean frequency is 5–10% lower than P and PI (7–10% in S1, S2, S4; 5% in S3, where the light phase at F_MAX dilutes it).
+- In the S3 light phase (W = 0.3) all three sit at F_MAX and T_d falls to ≈53 °C: no controller can heat the chip, so the error there is not a control failure. That is also why RMS error is large for S3 (in the CSV, not used to rank).
+- P and PI give almost the same frequency trajectory; PI's extra is the last 0.2–0.5 K of error.
+
+Conclusions and the final controller recommendation are Wasem's to write (team decision for the report).
+
+AI use: `run_compare.py`, the two comparison tests and this table were produced with Claude from real runs of the code; the controllers, gains and scenarios are Wasem's.
+
 ## Be able to explain
 
 1. Why the measurement is taken *before* `thermal_step` in each step, and what changes if it's taken after.
@@ -76,3 +106,7 @@ AI use: the PI code, tests, comparison script and robustness runs were written w
 10. The clamping rule in `PIController.update()`, and why it checks the sign of e.
 11. Why `f_try` > F_MAX gives the same information as `f_applied` < `f_req`.
 12. Why Ki = 0.12 and not 0.5, and which gain to change if the sensor is noisy.
+13. Why the threshold controller switches about once a second even though h = 1 K, and what sets that period (thermal time constant of the die, band width, F_MAX − F_MIN).
+14. Why, at about the same energy, bang-bang switching between 0.5 and 1.3 GHz gives a lower mean frequency than holding ≈1.03 GHz (hint: P ∝ f²).
+15. Why all three controllers are identical in the S3 light phase, and what that says about the actuator range.
+16. Which h you would pick for the threshold controller, and what you trade (band width vs number of switches).

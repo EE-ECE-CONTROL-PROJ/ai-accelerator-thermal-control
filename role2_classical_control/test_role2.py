@@ -105,3 +105,25 @@ def test_pi_anti_windup_prevents_cold_start_overshoot():
     off = run_simulation(_pi(anti_windup=False), s1_cold_start())
     assert on["Td"].max() - 75.0 < 0.2               # simulated 0.048 K
     assert off["Td"].max() - 75.0 > 5.0              # without clamping: ~17 K windup overshoot
+
+
+def test_comparison_threshold_stays_in_band_but_switches_a_lot():
+    """run_compare.py: on S2 the threshold controller keeps T_d near T_ref, at the cost of chatter."""
+    from run_compare import controllers, metrics
+    from controllers import operating_frequency
+    from scenarios import s2_burst, T_EVENT
+    log = run_simulation(controllers(operating_frequency(0.8, RHA))["Threshold"], s2_burst(w0=0.8, dw=0.2))
+    m = metrics(log, T_EVENT)
+    assert m["max over [K]"] < 1.5                  # band h = 1 K plus one step of thermal lag (simulated 1.12 K)
+    assert m["switches"] > 100                      # simulated 667 switches in 800 s
+
+
+def test_comparison_pi_has_smallest_final_error_on_s2_to_s4():
+    from run_compare import controllers, metrics
+    from controllers import operating_frequency
+    from scenarios import s2_burst, s3_heavy_light_heavy, s4_cooling_fault, T_EVENT
+    f0 = operating_frequency(0.8, RHA)
+    for sc in (s2_burst(w0=0.8, dw=0.2), s3_heavy_light_heavy(), s4_cooling_fault()):
+        final = {n: metrics(run_simulation(c, sc), T_EVENT)["final |e| [K]"] for n, c in controllers(f0).items()}
+        assert final["PI"] < 0.01
+        assert final["PI"] < final["P"] < final["Threshold"]
