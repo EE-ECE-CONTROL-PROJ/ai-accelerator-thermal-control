@@ -1,5 +1,5 @@
 # TEAM_STATUS
-Updated: 2026-11-30 (row 2) | Spec version: TBD | Repository commit: initial
+Updated: 2026-11-25 | Spec version: TBD | Repository commit: initial
 
 ## Team
 Six students: 3 EE, 3 ECE. Role definitions: ROLES.md (from AI_Accelerator_Team_Kickoff.pdf, 25 Nov 2026). Where the deck and the ai-accelerator-control skill differ, the deck wins.
@@ -10,7 +10,7 @@ Moodle group registration: done (as of 25 Nov 2026).
 | # | Workstream | Owner | Status | First deliverable (per deck) | Dependencies |
 |---|---|---|---|---|---|
 | 1 | Semiconductor & thermal modeling | Sharbel (ECE) | In progress; plant model expected by end of week (~28–29 Nov 2026, per Sharbel) | Tested thermal/power model in Python | — |
-| 2 | Classical control (threshold, P, PI) | Wasem (EE) | Threshold, P (#9) and PI (#16) on main; comparison on S1–S4 in PR (role2/controller-comparison). Open: choose threshold band h, write conclusions, recheck gains when sensor model is agreed | Three working controllers + comparison plots | Role 1 plant model; Role 5 interfaces |
+| 2 | Classical control (threshold, P, PI) | Wasem (EE) | PI is done (merged in #16) and that the comparison is next. | Three working controllers + comparison plots | Role 1 plant model; Role 5 interfaces |
 | 3 | State-space & modern control (observer, state feedback) | Ewan (ECE) | Not started | State estimator + advanced controller | Role 1 model (A,B,C,D) |
 | 4 | Fault detection & reliability | Rawi (EE) | Not started | Fault detector with verified test scenarios | Role 3 observer residuals |
 | 5 | Software & simulation integration | Emad (ECE) | In progress: interfaces proposed (PROJECT_SPEC §4–6), CI and integration tests on branch role5/setup-and-contracts | Runnable simulator + integration tests | All modules |
