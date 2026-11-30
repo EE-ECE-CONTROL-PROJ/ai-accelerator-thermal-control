@@ -31,7 +31,8 @@ def all_controllers():
     When Wasem adds P and PI they are picked up here automatically."""
     # Example constructor arguments for controllers that need them.
     # These are only for interface checks, not design values.
-    example_args = {"ConstantFrequency": (1.0,), "PController": (0.5, 1.146)}
+    example_args = {"ConstantFrequency": (1.0,), "PController": (0.5, 1.146),
+                    "PIController": (0.5, 0.12, 1.146)}
     out = []
     for name, cls in inspect.getmembers(controllers, inspect.isclass):
         if issubclass(cls, Controller) and cls is not Controller:
