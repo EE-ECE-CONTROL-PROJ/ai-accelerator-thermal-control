@@ -302,8 +302,10 @@ def fig_dev_loop():
 
 
 import base64
-PS2 = base64.b64encode(open("../../role2_classical_control/results/p_controller_s2.png","rb").read()).decode()
-FIG = {"PS2IMG": PS2, "DEVLOOP": fig_dev_loop(), "LOOP": fig_loop(), "TWONODE": fig_two_node(), "PRES": fig_p_resistor(), "SAT": fig_sat(), "TSS": fig_tss(), "TSSTABLE": tss_table()}
+def _png(name):
+    return base64.b64encode(open("../../role2_classical_control/results/" + name, "rb").read()).decode()
+PS2 = _png("p_controller_s2.png")
+FIG = {"PS2IMG": PS2, "PIS1IMG": _png("pi_s1_antiwindup.png"), "PIS2IMG": _png("pi_s2.png"), "PIS4IMG": _png("pi_s4.png"), "DEVLOOP": fig_dev_loop(), "LOOP": fig_loop(), "TWONODE": fig_two_node(), "PRES": fig_p_resistor(), "SAT": fig_sat(), "TSS": fig_tss(), "TSSTABLE": tss_table()}
 
 body = open("/tmp/notesbuild/content.html", encoding="utf-8").read()
 for k, v in FIG.items():
