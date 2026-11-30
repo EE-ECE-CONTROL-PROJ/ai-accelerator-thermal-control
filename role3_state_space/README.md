@@ -31,3 +31,6 @@ from role2_classical_control.scenarios import s1_cold_start
 from simulator.loop import run_simulation
 log = run_simulation(StateFeedbackController(), s1_cold_start(), observer=Observer())
 ```
+
+## Reproducible baseline evaluation
+Run `python -m role3_state_space.evaluate --output role3_results` from the repository root. This creates S1–S4 plots and metrics.csv locally using the shared simulator and proposed scenarios, with ideal sensor and no fault detector/safe mode. It does not claim superiority over classical controllers. Workload and fault intervals remain proposed; the last 60 s mean is not a guarantee of tracking throughout each scenario. Cooling mismatch may produce small persistent residuals due to observer correction; Role 4 must calibrate thresholds and test noise and fault variants before claiming fault detection.
