@@ -12,7 +12,7 @@ Moodle group registration: done (as of 25 Nov 2026).
 | 1 | Semiconductor & thermal modeling | Sharbel (ECE) | In progress; plant model expected by end of week (~28–29 Nov 2026, per Sharbel) | Tested thermal/power model in Python | — |
 | 2 | Classical control (threshold, P, PI) | Wasem (EE) | P is ready , next is PI | Three working controllers + comparison plots | Role 1 plant model; Role 5 interfaces |
 | 3 | State-space & modern control (observer, state feedback) | Ewan (ECE) | Not started | State estimator + advanced controller | Role 1 model (A,B,C,D) |
-| 4 | Fault detection & reliability | Rawi (EE) | Not started | Fault detector with verified test scenarios | Role 3 observer residuals |
+| 4 | Fault detection & reliability | Rawi (EE) | Ready for review in [PR #14](https://github.com/EE-ECE-CONTROL-PROJ/ai-accelerator-thermal-control/pull/14). PI and observer validation detected 100/100 injected faults, with 0 false alarms in 20 healthy runs. [Results and reproduction steps](../role4_fault_detection/PI_VALIDATION.md) | Fault detector with verified test scenarios | Role 3 observer residuals |
 | 5 | Software & simulation integration | Emad (ECE) | In progress: interfaces proposed (PROJECT_SPEC §4–6), CI and integration tests on branch role5/setup-and-contracts | Runnable simulator + integration tests | All modules |
 | 6 | Hardware validation & performance | Sami (EE) | Not started | Benchmark plots + validation report | Roles 2–5 outputs |
 
