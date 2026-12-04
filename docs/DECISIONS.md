@@ -53,6 +53,14 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Question and alternatives: `all_controllers()` in `tests/test_integration.py` created every controller with `cls()`. `PController(Kp, f0)` needs arguments, so test collection failed. Alternatives: (a) an explicit dict of example constructor arguments in the test; (b) default values for Kp and f0 in `PController`.
 - Decision and rationale: (a). The test values (Kp = 0.5 GHz/K, f0 = 1.146 GHz) are only for interface checks. No default gain in the controller, so a P controller can never run with a gain nobody chose. A new controller with required arguments must be added to the dict, otherwise the test fails loudly.
 
+## D-010 — All shared numbers live in one file, `params.py`
+- Status: Proposed (needs team approval at the next meeting)
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sharbel (Role 1), Wasem (Role 2), whole team
+- Question and alternatives: numbers were spread out (plant parameters and frequency limits in `thermal_model.py`, T_REF and DT in the simulator, 75 °C again in `controllers.py`). Alternatives: leave them where they are; or one shared file.
+- Decision and rationale: one file, `params.py` at the repo root, holds every physical constant, the actuator limits, the target temperature and the time step. Values unchanged. `thermal_model.py` re-exports them, so every existing import keeps working. When Sharbel changes a parameter, every module picks it up from one place, and the PR shows exactly which number changed.
+- Not included (on purpose): controller gains (design choices of Role 2/3, stay with the controller) and scenario numbers (workload levels, event times; stay in `scenarios.py` until WORKLOAD_SCENARIOS is agreed).
+- Impact: new parameters (e.g. T_max, detector thresholds) are added to `params.py`. Changing a value needs a reviewed PR.
+
 ## D-011 — PI controller gains and anti-windup (Role 2)
 - Status: Proposed: decided by Wasem, notified Emad on 29 Nov 2026
 - Date / owner / reviewers: 29 Nov 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)

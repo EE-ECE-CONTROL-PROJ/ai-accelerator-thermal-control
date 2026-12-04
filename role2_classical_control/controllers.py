@@ -17,6 +17,7 @@ Gains are Wasem's design choices: STUDY_NOTES §11 (P) and §12 (PI).
 """
 
 from plant import F_MIN, F_MAX
+from params import T_REF  # shared target temperature (D-010); plant.py puts params on the path
 
 
 class Controller:
@@ -118,7 +119,7 @@ class PIController(Controller):
         return self.f0 + self.Kp * e + self.Ki * self.I
 
 
-def operating_frequency(W0, rha, T_ref=75.0):
+def operating_frequency(W0, rha, T_ref=T_REF):
     """f0 that holds T_d = T_ref in steady state at workload W0 and cooling rha.
 
     Steady state: T_ref = T_a + (R_dh + R_ha) * P0
