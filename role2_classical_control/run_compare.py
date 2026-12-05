@@ -5,7 +5,7 @@ Same scenarios, same plant, same saturation and same dt for every controller,
 so the comparison is fair (STUDY_NOTES / WORKLOAD_SCENARIOS: one baseline set).
 
 Controllers (all Wasem's design choices, see DECISIONS.md):
-    Threshold  h = 1.0 K, F_MIN / F_MAX           (default band, not tuned)
+    Threshold  h = 0.5 K, F_MIN / F_MAX           (D-012, 5 Dec 2026, from sweep_h.py)
     P          Kp = 0.5 GHz/K, f0 = 1.146 GHz       (27 Nov 2026)
     PI         Kp = 0.5, Ki = 0.12 GHz/(K*s), f0,   (D-011, 29 Nov 2026)
                conditional-clamping anti-windup
@@ -38,7 +38,7 @@ from controllers import ThresholdController, PController, PIController, operatin
 from scenarios import s1_cold_start, s2_burst, s3_heavy_light_heavy, s4_cooling_fault, T_EVENT
 from simulation import run_simulation, T_REF
 
-W0, KP, KI, H = 0.8, 0.5, 0.12, 1.0
+W0, KP, KI, H = 0.8, 0.5, 0.12, 0.5
 
 # Same palette as run_pi.py. The threshold switches every ~1 s, so it is drawn thin,
 # light and underneath; P is dashed and PI solid so the two stay distinct where they overlap.

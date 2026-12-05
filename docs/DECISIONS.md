@@ -69,3 +69,12 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Evidence and source: docs/STUDY_NOTES.md §12 (derivation, margins, simulated comparison); role2_classical_control/run_pi.py. All results simulated with an ideal sensor (robustness runs with assumed 0.2 K noise and 0.3 s delay).
 - Impact on APIs, model, experiments: new `PIController(Kp, Ki, f0, anti_windup=True)` in role2_classical_control/controllers.py, same interface (D-004). `"PIController": (0.5, 0.12, 1.146)` was added to `example_args` in tests/test_integration.py by Emad in #18 (D-009); with it the full suite passes. Recheck Kp and Ki when the sensor model (noise, delay) is agreed.
 - Spec version / commit: not yet in PROJECT_SPEC.md
+
+## D-012 — Threshold controller band h (Role 2)
+- Status: Proposed: decided by Wasem, notified Emad on 5 Dec 2026
+- Date / owner / reviewers: 5 Dec 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)
+- Question and alternatives: band h of the threshold (bang-bang) controller between F_MIN and F_MAX. Candidates 0.1, 0.25, 0.5, 0.75, 1.0 (untuned default), 1.5, 2.0, 3.0 K.
+- Decision and rationale: h = 0.5 K. Overshoot ≈ h + 0.2 K and switching ∝ 1/h, while mean frequency and energy do not depend on h. h = 0.5 K gives 0.71 K worst-case overshoot (1.21 K at h = 1 K) at about 1.5 switches/s (period ≈ 0.66 s ≈ 7 samples). Smaller bands start switching on sensor noise.
+- Evidence and source: role2_classical_control/sweep_h.py, results/sweep_h.csv, README "Choice of the threshold band h". Simulated; ideal sensor plus assumed 0.1 / 0.3 K noise.
+- Impact on APIs, model, experiments: `H = 0.5` in role2_classical_control/run_compare.py (no interface change, D-004). Assumes sensor noise ≲ 0.2 K and no DVFS switching cost. Recheck when the sensor model is agreed (SYSTEM_ARCHITECTURE.md Q2): with noise ≈ 0.3 K or more, raise h to 0.75–1.0 K.
+- Spec version / commit: not yet in PROJECT_SPEC.md
