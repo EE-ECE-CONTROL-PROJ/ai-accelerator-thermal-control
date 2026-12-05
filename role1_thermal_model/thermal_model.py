@@ -2,15 +2,18 @@
 # AI Accelerator - Thermal and Power Model
 # Role 1: Semiconductor & Thermal Modeling
 
-# Power model parameters
-P_IDLE = 10.0   # Idle power [W]
-K = 50.0        # Dynamic power coefficient [W]
-F_REF = 1.0     # Reference frequency [GHz]
+# All numbers (power model, frequency limits, thermal parameters) now live in
+# the shared params.py at the repo root (proposal D-010). The values are
+# unchanged; they are imported here so `from thermal_model import RHA` etc.
+# keeps working everywhere.
+import os
+import sys
 
-# Actuator (clock frequency) limits - D-001, Proposed by Wasem 27 Nov 2026.
-# Illustrative values chosen for this model, not a real GPU specification.
-F_MIN = 0.5     # Minimum clock frequency [GHz]
-F_MAX = 1.3     # Maximum clock frequency [GHz]
+_REPO_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from params import P_IDLE, K, F_REF, F_MIN, F_MAX, CD, CH, RDH, RHA, RHA_WEAK, TA  # noqa: E402,F401
 
 
 def saturate_frequency(f_requested):
@@ -49,14 +52,7 @@ def calculate_power(workload, frequency):
     return power
 
 
-# Thermal model parameters
-CD = 20.0       # Die thermal capacitance [J/K]
-CH = 100.0      # Heatsink thermal capacitance [J/K]
-RDH = 0.3       # Die-to-heatsink resistance [K/W]
-RHA = 0.5        # Normal cooling [K/W]
-RHA_WEAK = 0.7   # Weak cooling [K/W]
-TA = 25.0       # Ambient temperature [C]
-
+# Thermal model parameters: see params.py (CD, CH, RDH, RHA, RHA_WEAK, TA).
 
 
 def thermal_step(Td, Th, power, dt, rha=None):
