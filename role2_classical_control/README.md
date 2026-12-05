@@ -109,9 +109,20 @@ Measured facts (simulated, ideal sensor):
 - Choice: **h = 0.5 K**. It cuts the overshoot from 1.2 to 0.7 K compared with h = 1 K, while switching stays at about 1.5 per second (period ≈ 0.66 s ≈ 7 samples at dt = 0.1 s), so the controller does not chatter every sample. Below h ≈ 0.25 K, sensor noise starts to cause extra switches by itself (+33% at h = 0.25 K with 0.3 K noise).
 - Assumptions: sensor noise ≲ 0.2 K (rule of thumb h ≥ 2–3 σ); the model has no cost for a frequency change, while a real DVFS transition costs time and energy, which would push h up. Recheck when the sensor model is agreed: with noise ≈ 0.3 K or more, raise h to about 0.75–1.0 K.
 
-Conclusions and the final controller recommendation are Wasem's to write (team decision for the report).
+### Conclusions and recommendation
 
-AI use: `run_compare.py`, `sweep_h.py`, the two comparison tests and these tables were produced with Claude from real runs of the code; the controllers, gains, scenarios and the choice of h are Wasem's.
+All results below are simulated (ideal sensor, the same S1–S4, plant, saturation and dt = 0.1 s for every controller).
+
+1. **Threshold (h = 0.5 K) holds the temperature but chatters.** T_d stays within 0.64–0.71 K above T_ref, but the frequency jumps between 0.5 and 1.3 GHz about 1.5 times per second (1100–1200 switches per run), and about 0.3 K of error remains. Because power grows with f², switching between the two limits costs more power per unit of work than holding one frequency: at the same energy its mean frequency is 5–11% lower than P and PI. Its advantages are that it needs no model and no gain tuning.
+2. **P is smooth but leaves a steady-state error.** It needs only a few frequency changes per run, but it must keep an error to hold f away from f0: 0.24 K in S1–S3, and 0.49 K in S4, where the cooling fault moves the operating point further from f0. In S4 this error is even larger than the threshold controller's (0.29 K).
+3. **PI gives the best tracking at no extra cost.** The final error is zero in all four scenarios, the overshoot is at most 0.20 K (S2), and it changes frequency only a few times per run. Energy is the same as the other two (within about 1%), and its mean frequency is within 0.7% of P's. The integrator needs the conditional-clamping anti-windup: without it the S1 cold start overshoots by 17.2 K.
+4. **S3 light phase:** all three controllers sit at F_MAX and T_d falls to about 53 °C. The large error there is a limit of the actuator (no controller can heat the chip), not a control failure.
+
+**Role 2 recommendation (for the team to confirm):** use the PI controller with conditional clamping (D-011) as the Role 2 baseline for integration and validation, and keep the threshold controller (D-012) as the simplest reference in the comparison plots.
+
+**Limits of this conclusion:** ideal sensor and no cost for a frequency change in the model; stability was checked with a linear model at one operating point, which does not prove stability of the saturated, switched system. Recheck the PI gains (D-011) and h (D-012) when the sensor model (noise, delay) is agreed.
+
+AI use: `run_compare.py`, `sweep_h.py`, the two comparison tests and these tables were produced with Claude from real runs of the code, and the conclusions were drafted with Claude from these tables and reviewed by Wasem. The controllers, gains, scenarios, the choice of h and the recommendation are Wasem's.
 
 ## Be able to explain
 
