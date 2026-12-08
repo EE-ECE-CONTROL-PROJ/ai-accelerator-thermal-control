@@ -20,23 +20,29 @@ Role 3 `StateFeedbackController` + `Observer` defaults).
 ## Metrics (`metrics.py`), computed on t ≥ t_start (S1: from 0 s; S2–S4: from the event at 1000 s)
 Status: proposed by Sami (Role 6), not yet a team decision.
 
-| Group | Key | Unit | Definition |
-|---|---|---|---|
-| Temperature | `peak_Td_C` | °C | max T_d |
-| | `overshoot_K` | K | max(0, max T_d − T_ref) |
-| | `ss_error_K` | K | mean e over the last 100 s, signed (< 0: hotter than T_ref) |
-| | `ripple_K` | K | peak-to-peak T_d over the last 100 s |
-| | `rms_e_K` | K | RMS of e |
-| | `settling_s` | s | time until \|e\| ≤ 1 K for good (NaN: never) |
-| Power | `energy_J` | J | Σ P·dt |
-| | `mean_P_W` | W | mean P |
-| Performance | `mean_f_GHz` | GHz | mean f_applied |
-| | `work_GHz_s` | GHz·s | Σ W·f_applied·dt, throughput proxy |
-| | `sat_pct` | % | share of steps where f_req is outside [F_MIN, F_MAX] |
-| Actuator | `switches` | – | steps with \|Δf_applied\| > 0.01 GHz |
+| Group | Key | Unit | Definition | Why |
+|---|---|---|---|---|
+| Temperature | `peak_Td_C` | °C | max T_d | the chip is hurt by a high peak, even a short one |
+| | `overshoot_K` | K | max(0, max T_d − T_ref) | same, relative to the target |
+| | `ss_error_K` | K | mean e over the last 100 s, signed (< 0: hotter than T_ref) | does the loop reach the target? (P vs PI: integral action) |
+| | `ripple_K` | K | peak-to-peak T_d over the last 100 s | a mean can hide oscillation (Threshold: mean ≈ 75 °C, ripple ≈ 1.3 K) |
+| | `rms_e_K` | K | RMS of e | one number for the whole tracking error |
+| | `settling_s` | s | time until \|e\| ≤ 1 K for good (NaN: never) | how fast the loop recovers after a change |
+| Power | `energy_J` | J | Σ P·dt | what the result costs in energy |
+| | `mean_P_W` | W | mean P | same, independent of run length |
+| Performance | `mean_f_GHz` | GHz | mean f_applied | a cooler chip is often just a slower chip |
+| | `work_GHz_s` | GHz·s | Σ W·f_applied·dt, throughput proxy | work done; the main trade-off against temperature |
+| | `sat_pct` | % | share of steps where f_req is outside [F_MIN, F_MAX] | while saturated the loop is effectively open |
+| Actuator | `switches` | – | steps with \|Δf_applied\| > 0.01 GHz | each DVFS change costs time and energy on real hardware |
 
 Assumptions (Role 6): settling band 1 K (Threshold ripple ≈ 1.3 K peak-to-peak, so a 0.5 K
 band would never settle); throughput ∝ W·f; 100 s final window.
+
+## Known limitations of these metrics
+- The 1 K settling band is a Role 6 choice, not a requirement.
+- `work_GHz_s` is a proxy, not measured GPU throughput.
+- In S3 the light-load phase cannot reach 75 °C even at F_MAX, so `settling_s` there mostly measures
+  the scenario length (≈ 420 s), not controller quality.
 
 ## Not yet covered
 - Time above T_max: T_max is still TBD in PROJECT_SPEC §7.
