@@ -17,6 +17,11 @@ Same plant and `params.py`, same dt = 0.1 s, same scenarios S1–S4 and initial 
 Each controller is used exactly as its owner configured it (Role 2 gains from `run_compare.py`,
 Role 3 `StateFeedbackController` + `Observer` defaults).
 
+Not identical between controllers (owners' setup choices, kept as they are):
+P and PI use the feed-forward f0 for W = 0.8, StateFB assumes W = 1.0. S1, S3 (after t = 1400 s) and S4
+run at W = 1.0, so part of P's offset there (−0.24 K, −0.49 K in S4) comes from that choice, not only
+from the lack of integral action.
+
 ## Metrics (`metrics.py`), computed on t ≥ t_start (S1: from 0 s; S2–S4: from the event at 1000 s)
 Status: proposed by Sami (Role 6), not yet a team decision.
 
@@ -27,25 +32,31 @@ Status: proposed by Sami (Role 6), not yet a team decision.
 | | `ss_error_K` | K | mean e over the last 100 s, signed (< 0: hotter than T_ref) | does the loop reach the target? (P vs PI: integral action) |
 | | `ripple_K` | K | peak-to-peak T_d over the last 100 s | a mean can hide oscillation (Threshold: mean ≈ 75 °C, ripple ≈ 1.3 K) |
 | | `rms_e_K` | K | RMS of e | one number for the whole tracking error |
-| | `settling_s` | s | time until \|e\| ≤ 1 K for good (NaN: never) | how fast the loop recovers after a change |
+| | `settling_s` | s | time until \|e\| ≤ 1 K for good, held ≥ 100 s (NaN: never) | how fast the loop recovers after a change |
+| | `settling_tight_s` | s | same with a 0.5 K band | catches steady offsets the 1 K band accepts (StateFB in S4) |
 | Power | `energy_J` | J | Σ P·dt | what the result costs in energy |
 | | `mean_P_W` | W | mean P | same, independent of run length |
 | Performance | `mean_f_GHz` | GHz | mean f_applied | a cooler chip is often just a slower chip |
 | | `work_GHz_s` | GHz·s | Σ W·f_applied·dt, throughput proxy | work done; the main trade-off against temperature |
+| | `J_per_GHz_s` | J/(GHz·s) | energy_J / work_GHz_s | low energy alone can just mean little work was done |
 | | `sat_pct` | % | share of steps where f_req is outside [F_MIN, F_MAX] | while saturated the loop is effectively open |
 | Actuator | `switches` | – | steps with \|Δf_applied\| > 0.01 GHz | each DVFS change costs time and energy on real hardware |
+| | `f_travel_GHz` | GHz | Σ \|Δf_applied\| | total actuator movement, also counts smooth changes that `switches` misses |
 
 Assumptions (Role 6): settling band 1 K (Threshold ripple ≈ 1.3 K peak-to-peak, so a 0.5 K
 band would never settle); throughput ∝ W·f; 100 s final window.
 
 ## Known limitations of these metrics
-- The 1 K settling band is a Role 6 choice, not a requirement.
+- The 1 K and 0.5 K settling bands are Role 6 choices, not requirements. P in S4 sits at −0.49 K,
+  just inside the 0.5 K band.
+- In S1 and S3, `rms_e_K` is dominated by the cold-start or light-load phase, which no controller can
+  change; all four land within 1 % of each other there.
 - `work_GHz_s` is a proxy, not measured GPU throughput.
 - In S3 the light-load phase cannot reach 75 °C even at F_MAX, so `settling_s` there mostly measures
   the scenario length (≈ 420 s), not controller quality.
 
 ## Not yet covered
 - Time above T_max: T_max is still TBD in PROJECT_SPEC §7.
-- Reliability (detection delay, false alarms): waits for Role 4's detector (PR #14).
+- Reliability (detection delay, false alarms): Role 4's detector is now merged (PR #14); next step.
 - Sensor noise and parameter uncertainty runs (several seeds).
 - CI: `pytest.ini` (shared, Emad) does not list `role6_validation` in `testpaths` yet.
