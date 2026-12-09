@@ -112,17 +112,29 @@ def test_hybrid_reset_and_guard():
     assert not d.ready and d.n == 0 and d.cusum_score == 0
 
 
-def test_startup_quarantine():
+def test_adaptive_recovery():
     d = HybridDetector(24.36831743, 1.57892167, 1.07190578)
     assert not d.update(10.0, DT)
-    for _ in range(199):
-        assert not d.update(4.0, DT)
+    for _ in range(59):
+        assert not d.update(0.0, DT)
+    assert not d.recovering and d.recovery_samples == 60
     assert d.n == 0 and d.cusum_score == 0
     assert not d.update(0.0, DT)
     assert d.n == 1
     d.reset()
     assert not d.update(0.0, DT)
-    assert d.n == 1
+    assert d.n == 1 and d.recovery_samples == 0
+
+
+def test_recovery_timeout():
+    d = HybridDetector(24.36831743, 1.57892167, 1.07190578)
+    for _ in range(199):
+        assert not d.update(4.0, DT)
+    assert d.update(4.0, DT)
+    assert d.recovery_timed_out and not d.recovering
+    assert d.update(0.0, DT)
+    d.reset()
+    assert not d.recovery_timed_out
 
 
 def test_startup_regression(request):
@@ -130,12 +142,14 @@ def test_startup_regression(request):
     limits = (24.36831743, 1.57892167, 1.07190578)
     reporter = request.config.pluginmanager.get_plugin("terminalreporter")
     emit = reporter.write_line if reporter else print
-    seeds = range(4000, 4020)
+    seeds = range(5000, 5020)
     for offset in (0, 4, -4, 10, -10):
-        alarms = [first(HybridDetector(*limits),
-                        trace("healthy", None, seed, offset=offset, duration=120))
-                  for seed in seeds]
-        emit(f"STARTUP_HEALTHY offset={offset} {summary(alarms, None)}")
+        alarms, recovery = [], []
+        for seed in seeds:
+            d = HybridDetector(*limits)
+            alarms.append(first(d, trace("healthy", None, seed, offset=offset, duration=120)))
+            recovery.append(d.recovery_samples * DT)
+        emit(f"STARTUP_HEALTHY offset={offset} {summary(alarms, None)} recovery_median={median(recovery):.2f} recovery_max={max(recovery):.2f}")
         assert all(a is None for a in alarms)
     for kind in ("bias", "stuck", "severe"):
         for onset in (1, 5, 10, 19):
