@@ -83,3 +83,10 @@ def test_smooth_changes_are_travel_not_switches():
     m = compute_metrics(make_log([75.0] * 10, f))
     assert m["switches"] == 0
     assert m["f_travel_GHz"] == pytest.approx(0.045)
+
+
+def test_error_uses_true_temperature_not_the_sensor():
+    log = make_log([75.0] * 10, 1.0)
+    log["e"] = np.array([1.0, -1.0] * 5)     # noisy sensor view; the chip itself is at 75 degC
+    m = compute_metrics(log)
+    assert m["rms_e_K"] == 0.0 and m["ss_error_K"] == 0.0
