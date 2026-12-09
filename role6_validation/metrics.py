@@ -1,7 +1,8 @@
 """Role 6 (Sami): validation metrics computed from one simulator log.
 
 Input: the log dict returned by simulator.loop.run_simulation, keys from
-PROJECT_SPEC §6 (t, Td, e, f_req, f_applied, P, W). Every metric is computed
+PROJECT_SPEC §6 (t, Td, f_req, f_applied, P, W). The error is recomputed from the
+true Td (e = T_ref - Td), so sensor noise is not counted as temperature error. Every metric is computed
 on the window t >= t_start only, so a run can be scored "after the event".
 
 Units: temperature degC, temperature differences K, time s, power W,
@@ -46,7 +47,10 @@ def compute_metrics(log, t_start=0.0, T_ref=T_REF, band=1.0, tight_band=0.5, fin
     final_window  length of the window at the end used for ss_error and ripple [s]
     """
     w = _window(log, t_start)
-    t, Td, e, f, f_req, P, W = (w[k] for k in ("t", "Td", "e", "f_applied", "f_req", "P", "W"))
+    t, Td, f, f_req, P, W = (w[k] for k in ("t", "Td", "f_applied", "f_req", "P", "W"))
+    # Score the TRUE die temperature, not the log's e = T_ref - T_meas: with a noisy or
+    # faulty sensor the controller sees T_meas, but the chip lives at Td.
+    e = T_ref - Td
     dt = float(t[1] - t[0])
     last = t >= t[-1] - final_window
     saturated = (f_req < F_MIN - SAT_TOL) | (f_req > F_MAX + SAT_TOL)

@@ -11,6 +11,14 @@ so the "compare against real GPU logs" item is not done.
 Outputs in `role6_validation/results/`: `benchmark_metrics.csv`, `benchmark_temperature.png`,
 `benchmark_frequency.png`.
 
+Robustness to sensor noise:
+
+    python -m role6_validation.robustness     # ~1 min; robustness_noise.csv + robustness_noise_S4.png
+
+Same rules as below, but the die sensor adds Gaussian noise with std 0, 0.1, 0.3, 0.5 K
+(ASSUMPTION: a sweep, not a datasheet value), 5 seeds per level, same seeds for every controller.
+Temperature metrics always score the true T_d (e = T_ref − T_d), never the noisy T_meas.
+
 ## Fairness rules
 Same plant and `params.py`, same dt = 0.1 s, same scenarios S1–S4 and initial temperatures
 (Role 2's `scenarios.py`), same ideal sensor, same metric window, no detector or safe mode.
@@ -58,5 +66,5 @@ band would never settle); throughput ∝ W·f; 100 s final window.
 ## Not yet covered
 - Time above T_max: T_max is still TBD in PROJECT_SPEC §7.
 - Reliability (detection delay, false alarms): Role 4's detector is now merged (PR #14); next step.
-- Sensor noise and parameter uncertainty runs (several seeds).
+- Parameter uncertainty runs (e.g. R_ha, C_d off-nominal). Sensor noise: see robustness.py.
 - CI: `pytest.ini` (shared, Emad) does not list `role6_validation` in `testpaths` yet.
