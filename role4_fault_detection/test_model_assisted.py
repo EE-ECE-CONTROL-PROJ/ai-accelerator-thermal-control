@@ -1,4 +1,6 @@
 """Focused small-bias and safe-mode comparison; AI-assisted experiment."""
+import os
+import pytest
 import numpy as np
 from statistics import median
 from role4_fault_detection.test_hybrid_experiment import (
@@ -14,6 +16,7 @@ from scenarios import s1_cold_start
 from simulator import run_simulation
 from simulator.plant_link import F_MIN
 
+@pytest.mark.skipif(os.getenv('ROLE4_FULL_EXPERIMENT') != '1', reason='opt-in research sweep')
 def test_reconstruction_small_bias(request):
     emit = request.config.pluginmanager.get_plugin("terminalreporter").write_line
     # Healthy calibration only; fixed 60s window, 10% margin, separate holdout.
@@ -52,6 +55,7 @@ def simulate(kind, seed, factory, safe):
         scenario, dt=DT, sensor=sensor, observer=OffsetObserver(0),
         detector=factory(), safe_mode=safe, seed=seed)
 
+@pytest.mark.skipif(os.getenv('ROLE4_FULL_EXPERIMENT') != '1', reason='opt-in research sweep')
 def test_hybrid_safe_mode(request):
     emit = request.config.pluginmanager.get_plugin("terminalreporter").write_line
     for name, factory in (("base", AdaptiveMeanDetector), ("hybrid", lambda: HybridDetector(*LIMITS))):
