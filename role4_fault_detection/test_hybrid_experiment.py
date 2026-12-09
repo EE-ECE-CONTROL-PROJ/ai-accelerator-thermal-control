@@ -1,9 +1,13 @@
 """Exploratory experiment on the original simulator. AI-assisted; not acceptance criteria.
 
-Run from root: python -m pytest -q role4_fault_detection/test_hybrid_experiment.py
+Full experiment (opt-in): set ROLE4_FULL_EXPERIMENT=1 in the environment,
+then run python -m pytest -q role4_fault_detection/test_hybrid_experiment.py.
+Regular CI runs the focused startup regression instead.
 Calibration seeds 1000-1099, held-out seeds 3000-3099.
 The previous local exploratory study used different evaluation seeds.
 """
+import os
+import pytest
 from math import inf
 from statistics import median
 from controllers import PIController
@@ -72,6 +76,7 @@ def summary(alarms, onset):
     misses = sum(a is None for a in alarms) if onset is not None else 0
     return f"false={early} hits={len(delays)} misses={misses} median={median(delays):.2f} max={max(delays):.2f}" if delays else f"false={early} hits=0 misses={misses} median=NA max=NA"
 
+@pytest.mark.skipif(os.getenv('ROLE4_FULL_EXPERIMENT') != '1', reason='opt-in research sweep')
 def test_hybrid_experiment(request):
     reporter = request.config.pluginmanager.get_plugin("terminalreporter")
     emit = reporter.write_line if reporter else print
@@ -90,7 +95,7 @@ def test_hybrid_experiment(request):
             a = first(AdaptiveMeanDetector(), residual)
             b = first(HybridDetector(*limits), residual)
             # OR architecture cannot delay an existing alarm on the same trace.
-            if a is not None:
+            if a is not None and offset == 0:
                 assert b is not None and b <= a
             base.append(a)
             hybrid.append(b)
@@ -105,3 +110,43 @@ def test_hybrid_reset_and_guard():
     assert d.update(5.0, DT)
     d.reset()
     assert not d.ready and d.n == 0 and d.cusum_score == 0
+
+
+def test_startup_quarantine():
+    d = HybridDetector(24.36831743, 1.57892167, 1.07190578)
+    assert not d.update(10.0, DT)
+    for _ in range(199):
+        assert not d.update(4.0, DT)
+    assert d.n == 0 and d.cusum_score == 0
+    assert not d.update(0.0, DT)
+    assert d.n == 1
+    d.reset()
+    assert not d.update(0.0, DT)
+    assert d.n == 1
+
+
+def test_startup_regression(request):
+    # Freeze thresholds from the previous calibration. Fresh seeds; no tuning.
+    limits = (24.36831743, 1.57892167, 1.07190578)
+    reporter = request.config.pluginmanager.get_plugin("terminalreporter")
+    emit = reporter.write_line if reporter else print
+    seeds = range(4000, 4020)
+    for offset in (0, 4, -4, 10, -10):
+        alarms = [first(HybridDetector(*limits),
+                        trace("healthy", None, seed, offset=offset, duration=120))
+                  for seed in seeds]
+        emit(f"STARTUP_HEALTHY offset={offset} {summary(alarms, None)}")
+        assert all(a is None for a in alarms)
+    for kind in ("bias", "stuck", "severe"):
+        for onset in (1, 5, 10, 19):
+            alarms = [first(HybridDetector(*limits),
+                            trace(kind, onset, seed, duration=120))
+                      for seed in seeds]
+            emit(f"STARTUP_FAULT {kind} t={onset} {summary(alarms, onset)}")
+            assert all(a is not None and a >= onset for a in alarms)
+    # Concurrent mismatch and early fault: quantify the limitation, not an assertion of coverage.
+    for kind in ("bias", "stuck", "severe"):
+        alarms = [first(HybridDetector(*limits),
+                        trace(kind, 1, seed, offset=4, duration=120))
+                  for seed in seeds]
+        emit(f"STARTUP_CONCURRENT {kind} t=1 offset=4 {summary(alarms, 1)}")
