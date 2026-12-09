@@ -6,8 +6,8 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Date / owner / reviewers: 27 Nov 2026 / Wasem (Role 2) / Sharbel (Role 1), Emad (Role 5)
 - Question and alternatives: The plant model had no frequency limits. Alternatives considered: f_max ∈ {1.0, 1.1, 1.2, 1.3, 1.5, 2.0} GHz, f_min ∈ {0.2, 0.3, 0.5, 0.7} GHz.
 - Decision and rationale: f_min = 0.5 GHz, f_max = 1.3 GHz (illustrative assumption, not a real GPU spec). f_max is 27% above the frequency needed for 75 °C at W=1 with normal cooling (1.025 GHz), so the target is reachable and the chip throttles under heavy load (open loop at f_max would settle at 100.6 °C). f_min keeps 75 °C reachable for cooling faults up to R_ha ≈ 1.92 K/W. f_max ≤ 1.0 GHz would make the controller saturate permanently; f_max ≥ 1.5 GHz would make saturation rare.
-- Evidence and source: steady-state formula T_d = T_a + (R_dh+R_ha)(P_idle + K·W·(f/f_ref)²) with Role 1 parameters; derivation and table in docs/STUDY_NOTES.md §8. Real-GPU sanity check only (boost/base ≈ 1.25 for H100 SXM5, TechPowerUp GPU database); absolute GHz values are not comparable to our normalized power model.
-- Impact on APIs, model, experiments: needs a saturation block f_applied = clip(f_req, f_min, f_max) (owner still open, SYSTEM_ARCHITECTURE Q1). Units still open (code currently uses GHz; README proposes Hz). S4 at R_ha = 0.7 does not saturate at f_min in steady state; WORKLOAD_SCENARIOS needs an update or a severe-fault variant (R_ha > 1.92 K/W).
+- Evidence and source: steady-state formula T_d = T_a + (R_dh+R_ha)(P_idle + K·W·(f/f_ref)²) with Role 1 parameters; derivation and table in docs/STUDY_NOTES.md §9. Real-GPU sanity check only (boost/base ≈ 1.25 for H100 SXM5, TechPowerUp GPU database); absolute GHz values are not comparable to our normalized power model.
+- Impact on APIs, model, experiments: saturation is implemented by Role 1 (Sharbel) as `saturate_frequency()` in role1_thermal_model/thermal_model.py, called by the shared loop (simulator/loop.py, step 5); controllers output f_req only. Units: GHz in code, see D-003. S4 at R_ha = 0.7 does not saturate at f_min in steady state; WORKLOAD_SCENARIOS needs an update or a severe-fault variant (R_ha > 1.92 K/W).
 - Spec version / commit: not yet in PROJECT_SPEC.md
 
 ## D-002 — Shared Python environment
@@ -21,6 +21,7 @@ Only mark Accepted when the team approves it. Never overwrite history; supersede
 - Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sharbel (Role 1), Wasem (Role 2)
 - Question and alternatives: README proposed Hz in code; every module on main uses GHz.
 - Decision and rationale: keep GHz in code, write the unit in every docstring and log key description. Changing to Hz now would touch every file for no control benefit.
+- Review: Wasem (Role 2) confirmed GHz on 29 Nov 2026; README updated to GHz. Status left for the owner to change (Accepted needs team approval).
 
 ## D-004 — Controller interface
 - Status: Proposed
@@ -51,3 +52,29 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Date / owner / reviewers: 27 Nov 2026 / Wasem (Role 2) / Emad (Role 5)
 - Question and alternatives: `all_controllers()` in `tests/test_integration.py` created every controller with `cls()`. `PController(Kp, f0)` needs arguments, so test collection failed. Alternatives: (a) an explicit dict of example constructor arguments in the test; (b) default values for Kp and f0 in `PController`.
 - Decision and rationale: (a). The test values (Kp = 0.5 GHz/K, f0 = 1.146 GHz) are only for interface checks. No default gain in the controller, so a P controller can never run with a gain nobody chose. A new controller with required arguments must be added to the dict, otherwise the test fails loudly.
+
+## D-010 — All shared numbers live in one file, `params.py`
+- Status: Proposed (needs team approval at the next meeting)
+- Date / owner / reviewers: 27 Nov 2026 / Emad (Role 5) / Sharbel (Role 1), Wasem (Role 2), whole team
+- Question and alternatives: numbers were spread out (plant parameters and frequency limits in `thermal_model.py`, T_REF and DT in the simulator, 75 °C again in `controllers.py`). Alternatives: leave them where they are; or one shared file.
+- Decision and rationale: one file, `params.py` at the repo root, holds every physical constant, the actuator limits, the target temperature and the time step. Values unchanged. `thermal_model.py` re-exports them, so every existing import keeps working. When Sharbel changes a parameter, every module picks it up from one place, and the PR shows exactly which number changed.
+- Not included (on purpose): controller gains (design choices of Role 2/3, stay with the controller) and scenario numbers (workload levels, event times; stay in `scenarios.py` until WORKLOAD_SCENARIOS is agreed).
+- Impact: new parameters (e.g. T_max, detector thresholds) are added to `params.py`. Changing a value needs a reviewed PR.
+
+## D-011 — PI controller gains and anti-windup (Role 2)
+- Status: Proposed: decided by Wasem, notified Emad on 29 Nov 2026
+- Date / owner / reviewers: 29 Nov 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)
+- Question and alternatives: PI gains and windup handling. Kp kept at 0.5 GHz/K (one change at a time vs P). Ki candidates 0.01, 0.05, 0.12, 0.5, 1.2 GHz/(K·s). Anti-windup: none, freeze whenever saturated, or conditional clamping.
+- Decision and rationale: f_req = f0 + Kp·e + Ki·∫e dt with f0 = 1.146 GHz, Kp = 0.5 GHz/K, Ki = 0.12 GHz/(K·s); conditional clamping (freeze only if f_try > F_MAX and e > 0, or f_try < F_MIN and e < 0). Routh: stable for every Ki > 0; final value theorem: e_ss = 0 for S2 and S4. Ki = 0.12 puts the PI zero at 0.24 rad/s ≈ ω_c/10: phase margin 94° → 88°, same 0.5 s sensor-delay tolerance as P, S2 error gone in 7 s. Ki = 0.5 is faster (1.9 s) but loses 15° of margin and degrades with noise plus delay. Without anti-windup every PI overshoots S1 by 11–18 K; with clamping 0.048 K.
+- Evidence and source: docs/STUDY_NOTES.md §12 (derivation, margins, simulated comparison); role2_classical_control/run_pi.py. All results simulated with an ideal sensor (robustness runs with assumed 0.2 K noise and 0.3 s delay).
+- Impact on APIs, model, experiments: new `PIController(Kp, Ki, f0, anti_windup=True)` in role2_classical_control/controllers.py, same interface (D-004). `"PIController": (0.5, 0.12, 1.146)` was added to `example_args` in tests/test_integration.py by Emad in #18 (D-009); with it the full suite passes. Recheck Kp and Ki when the sensor model (noise, delay) is agreed.
+- Spec version / commit: not yet in PROJECT_SPEC.md
+
+## D-012 — Threshold controller band h (Role 2)
+- Status: Proposed: decided by Wasem, notified Emad on 5 Dec 2026
+- Date / owner / reviewers: 5 Dec 2026 / Wasem (Role 2) / Emad (Role 5), Sami (Role 6)
+- Question and alternatives: band h of the threshold (bang-bang) controller between F_MIN and F_MAX. Candidates 0.1, 0.25, 0.5, 0.75, 1.0 (untuned default), 1.5, 2.0, 3.0 K.
+- Decision and rationale: h = 0.5 K. Overshoot ≈ h + 0.2 K and switching ∝ 1/h, while mean frequency and energy do not depend on h. h = 0.5 K gives 0.71 K worst-case overshoot (1.21 K at h = 1 K) at about 1.5 switches/s (period ≈ 0.66 s ≈ 7 samples). Smaller bands start switching on sensor noise.
+- Evidence and source: role2_classical_control/sweep_h.py, results/sweep_h.csv, README "Choice of the threshold band h". Simulated; ideal sensor plus assumed 0.1 / 0.3 K noise.
+- Impact on APIs, model, experiments: `H = 0.5` in role2_classical_control/run_compare.py (no interface change, D-004). Assumes sensor noise ≲ 0.2 K and no DVFS switching cost. Recheck when the sensor model is agreed (SYSTEM_ARCHITECTURE.md Q2): with noise ≈ 0.3 K or more, raise h to 0.75–1.0 K.
+- Spec version / commit: not yet in PROJECT_SPEC.md

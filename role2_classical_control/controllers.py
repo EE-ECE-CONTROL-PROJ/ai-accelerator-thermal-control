@@ -11,12 +11,13 @@ Sign convention (SYSTEM_ARCHITECTURE.md): e = T_ref - T_meas.
     e > 0  -> chip too cool -> raise f
     e < 0  -> chip too hot  -> lower f
 
-Status: ConstantFrequency and ThresholdController are done.
-P and PI controllers come next, after the gain design on paper
-(Routh + predicted steady-state error) is done by Wasem.
+Status: ConstantFrequency, ThresholdController, PController and
+PIController (with conditional-clamping anti-windup) are done.
+Gains are Wasem's design choices: STUDY_NOTES §11 (P) and §12 (PI).
 """
 
 from plant import F_MIN, F_MAX
+from params import T_REF  # shared target temperature (D-010); plant.py puts params on the path
 
 
 class Controller:
@@ -71,7 +72,54 @@ class PController(Controller):
         return self.f0 + self.Kp * e
 
 
-def operating_frequency(W0, rha, T_ref=75.0):
+class PIController(Controller):
+    """Proportional-integral control around an operating point, with anti-windup.
+
+        f_req = f0 + Kp * e + Ki * I,    I = integral of e dt,    e = T_ref - T_meas
+
+    f0 [GHz]:        feedforward from the design point (see operating_frequency()).
+                     The integrator only has to supply the CHANGE from f0.
+    Kp [GHz/K]:      proportional gain.
+    Ki [GHz/(K*s)]:  integral gain. The PI zero is at s = -Ki/Kp.
+
+    Why the integral: in steady state I stops changing only when e = 0, so the
+    integrator holds whatever frequency change the new operating point needs
+    (P needs a nonzero error for that). Final value theorem: e_ss = 0 for a step
+    disturbance, valid because the closed loop is stable for Ki > 0 (Routh).
+
+    Anti-windup, conditional clamping (STUDY_NOTES §8, option (a)): freeze the
+    integrator only when integrating would push further into saturation:
+        (f_try > F_MAX and e > 0)  or  (f_try < F_MIN and e < 0)
+    where f_try is the output with the integral from the previous step.
+    f_try > F_MAX is the same information as "f_applied < f_req" after
+    Sharbel's saturate_frequency(), just known before the call, with no lag.
+    When e changes sign the integrator runs again at once, so it can unwind.
+    """
+
+    def __init__(self, Kp, Ki, f0, anti_windup=True):
+        self.Kp = Kp
+        self.Ki = Ki
+        self.f0 = f0
+        self.anti_windup = anti_windup
+        self.name = f"PI, Kp = {Kp} GHz/K, Ki = {Ki} GHz/(K·s)" + ("" if anti_windup else ", no anti-windup")
+        self.reset()
+
+    def reset(self):
+        self.I = 0.0          # integral of e [K*s]
+        self.frozen = False   # True in a step where the integrator was clamped
+
+    def update(self, T_ref, T_meas, dt):
+        e = T_ref - T_meas
+        f_try = self.f0 + self.Kp * e + self.Ki * self.I
+        self.frozen = self.anti_windup and (
+            (f_try > F_MAX and e > 0) or (f_try < F_MIN and e < 0)
+        )
+        if not self.frozen:
+            self.I += e * dt  # rectangle rule, same dt as the simulator
+        return self.f0 + self.Kp * e + self.Ki * self.I
+
+
+def operating_frequency(W0, rha, T_ref=T_REF):
     """f0 that holds T_d = T_ref in steady state at workload W0 and cooling rha.
 
     Steady state: T_ref = T_a + (R_dh + R_ha) * P0

@@ -1,13 +1,13 @@
 <header class="top">
 <div class="title">Keeping an AI Chip Cool: Feedback Control of a Virtual GPU</div>
 <div class="sub">Study notes for the team project "Adaptive AI-Accelerator Power &amp; Thermal Management with Fault Detection" · Introduction to Control Theory · Tel Aviv University, semester A 2026–27</div>
-<div class="sub" style="font-size:14px;margin-top:6px">Written and maintained by Wasem Bkriya (Role 2, classical control) for the six-person project team · Version of 27 Nov 2026 · Work in progress</div>
+<div class="sub" style="font-size:14px;margin-top:6px">Written and maintained by Wasem Bkriya (Role 2, classical control) for the six-person project team · Version of 29 Nov 2026 · Work in progress</div>
 
 <div class="about">
 <h3 style="margin-top:4px">About this booklet</h3>
 <p><b>Who it is for.</b> Anyone who wants to understand the project without access to the team's code or files: a teammate, a course staff member, or a reader who has never heard of it. It assumes only <b>basic control theory</b>: transfer functions, poles, block diagrams, steady-state error. Every other term is defined where it first appears, and in Appendix A.</p>
-<p><b>What it is.</b> Learning notes that explain what we built, why, and how each design choice was made. It is <b>not</b> the project report, and it is unfinished: the P controller is complete, PI and the later parts are still to come.</p>
-<p><b>How to read it.</b> Part I explains the problem. Part II builds a mathematical model of the chip. Part III designs a controller for it, step by step. Part IV lists what is assumed and what comes next. If you only have ten minutes, read sections 1, 2 and the summary at the end of section 11.</p>
+<p><b>What it is.</b> Learning notes that explain what we built, why, and how each design choice was made. It is <b>not</b> the project report, and it is unfinished: the P and PI controllers are complete, the observer and the later parts are still to come.</p>
+<p><b>How to read it.</b> Part I explains the problem. Part II builds a mathematical model of the chip. Part III designs the controllers for it, step by step. Part IV lists what is assumed and what comes next. If you only have ten minutes, read sections 1, 2 and the summaries at the end of sections 11 and 12.</p>
 </div>
 
 <div class="legend">
@@ -28,8 +28,8 @@
 <nav class="contents">
 <div><b>Part I · The problem</b><br>1 What this project is about<br>2 The control loop at a glance</div>
 <div><b>Part II · The model</b><br>3 Electrical analogy<br>4 The plant: power and heat<br>5 Transfer function<br>6 The actuator is nonlinear</div>
-<div><b>Part III · Control</b><br>7 P control, intuition<br>8 Saturation and windup<br>9 Frequency limits<br>10 Test scenarios<br>11 Designing the P controller</div>
-<div><b>Part IV · Status</b><br>12 Assumptions and open decisions<br>13 What comes next<br><b>Appendices</b><br>A Terms and abbreviations<br>B Self-check questions<br>C Sources</div>
+<div><b>Part III · Control</b><br>7 P control, intuition<br>8 Saturation and windup<br>9 Frequency limits<br>10 Test scenarios<br>11 Designing the P controller<br>12 Designing the PI controller</div>
+<div><b>Part IV · Status</b><br>13 Assumptions and open decisions<br>14 What comes next<br><b>Appendices</b><br>A Terms and abbreviations<br>B Self-check questions<br>C Sources</div>
 </nav>
 </header>
 <main>
@@ -156,21 +156,23 @@
 <li><b>General form:</b> \(e_{ss}=\dfrac{r}{1+K_pP(0)}\) for a step reference, unity feedback, type-0 plant. Two-node plant: \(P(0)=R_{dh}+R_{ha}\).</li>
 <li><b>Cooling fault:</b> \(R_{ha}\uparrow\) gives \(P(0)\uparrow\), so the P error <i>shrinks</i>. But the operating point and the actuator gain also move, so that's not the whole story.</li>
 </ul>
-<div class="ask"><span class="lbl">Open question</span><br>Which circuit element acts as an <b>integrator</b>, so that a PI controller drives \(e_{ss}\to 0\)? <i>Answer it, then add it here.</i></div>
+<div class="addbox"><span class="lbl">Which element integrates? (answered)</span><br>A <b>capacitor</b>: \(v_C=\frac1C\int i_C\,dt\), just as the integral part of the controller is \(K_i\int e\,dt\). The error plays the current, the frequency correction plays the voltage. In steady state a capacitor carries no current but can hold <i>any</i> voltage, so the integrator forces \(e=0\) while holding whatever \(\Delta f\) the new operating point needs. A resistor (\(1/K_p\), the P part) gives a voltage only while current flows, so P needs a nonzero error.</div>
+<div class="warn"><span class="lbl">Watch out</span><br>The plant's own capacitors \(C_d, C_h\) each have a resistor to ground, so they leak and don't integrate: the plant stays type 0 (\(P_T(0)\) finite). The integrator must sit in the controller. Op-amp picture: \(R_1\) at the input, \(R_2\) in series with \(C\) in the feedback path gives \(K_p=R_2/R_1\), \(K_i=1/(R_1C)\).</div>
 </article><article class="item" id="s8"><header class="ih"><span class="num">8</span><h2>Saturation, windup and anti-windup</h2></header>
 <div class="two">
 <figure class="fig" style="margin-top:0">{{SAT}}<figcaption>Saturation: linear in the middle, clipped at the limits.</figcaption></figure>
 <div>
 <div class="eq">\[ f_{applied}=\min\!\big(\max(f_{req},\,f_{min}),\,f_{max}\big) \]</div>
 <p>It is nonlinear: \(\text{sat}(2a)\neq 2\,\text{sat}(a)\) whenever the value is clipped.</p>
+<p><b>Who implements it</b> <span class="chip c-team">TEAM</span>: Role 1 (Sharbel), as <code>saturate_frequency()</code>, called by the shared simulation loop. The Role 2 controllers output only \(f_{req}\).</p>
 </div>
 </div>
 <h3>Windup</h3>
 <p>While the actuator is clipped, the error doesn't go away, so the PI integrator keeps growing. When the error finally changes sign, the large stored integral holds the output at the limit too long. The result is <b>overshoot and slow recovery</b>.</p>
 <div class="warn"><span class="lbl">Watch out</span><br>If a limit is too tight (for example \(f_{max}\) below what the target needs), the actuator saturates <b>forever</b>: \(e\) never reaches 0 and the integral grows <b>without bound</b>.</div>
-<div class="addbox"><span class="lbl">Conditional clamping anti-windup</span> <span class="chip c-prop">PROPOSAL</span><br>Freeze the integrator <b>only</b> when integrating would push further into saturation:
-<div class="eq">\[ \big(f_{req}>f_{max}\ \text{and}\ e>0\big)\quad\text{or}\quad\big(f_{req}<f_{min}\ \text{and}\ e<0\big) \]</div>
-The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{req}\).</div>
+<div class="addbox"><span class="lbl">Conditional clamping anti-windup</span> <span class="chip c-team">ROLE 2 DECISION</span><br>Freeze the integrator <b>only</b> when integrating would push further into saturation:
+<div class="eq">\[ \big(f_{try}>f_{max}\ \text{and}\ e>0\big)\quad\text{or}\quad\big(f_{try}<f_{min}\ \text{and}\ e<0\big),\qquad f_{try}=f_0+K_pe+K_iI \]</div>
+\(f_{try}\) uses the integral from the previous step. \(f_{try}>f_{max}\) is the same information as "\(f_{applied}<f_{req}\)" after saturation, known before the call, with no one-step lag. Freezing regardless of the sign of \(e\) would block unwinding: when the chip overheats, \(e<0\) must be allowed to pull the integral back down at once. Implemented in <code>PIController</code> (section 12). Role 3's observer must use \(f_{applied}\), not \(f_{req}\).</div>
 </article><article class="item" id="s9"><header class="ih"><span class="num">9</span><h2>Actuator limits \(f_{min}\), \(f_{max}\)</h2><span class="tag">Proposal</span></header>
 <p>Setting \(T_{d,ss}=T_{ref}\) gives the frequency that holds the die exactly at the target:</p>
 <div class="eq key">\[ f^{*}=f_{ref}\sqrt{\frac{\dfrac{T_{ref}-T_a}{R_{dh}+R_{ha}}-P_{idle}}{K\,W}} \]<div class="cap">W = 1, \(T_{ref}\) = 75 °C: \(f^*\approx\) 1.025 GHz normal, 0.894 GHz weak</div></div>
@@ -298,44 +300,153 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <p>Routh says "stable for any \(K_p>0\)", but in the simulation \(K_p\gtrsim4\) GHz/K makes \(f\) bang between 0.5 and 1.3 GHz.</p>
 <div class="eq">\[ K_p<\frac{2\,C_d}{g\,dt}\approx\frac{2\cdot20}{102.5\cdot0.1}\approx3.9\ \tfrac{\text{GHz}}{\text{K}} \]<div class="cap">estimate at the post-burst point (\(W=1\), \(g=102.5\) W/GHz); matches the simulation</div></div>
 <p class="add">Routh assumes continuous time. The controller samples every \(dt=0.1\) s and holds \(f\) constant in between. At high frequency the die behaves like \(\frac{1}{C_d s}\), so a gain that's too high overshoots the target on every sample. Other practical limits: saturation and sensor noise.</p>
+<p><b>Delay.</b> Near crossover \(P_T\approx\frac{1}{C_ds}\), so \(\omega_c\approx K_pg/C_d\approx2.3\) rad/s at \(K_p=0.5\), with a phase margin of ≈94°. A pure delay \(e^{-s\tau}\) keeps \(|L|\) and subtracts phase \(\omega\tau\), so the delay margin is \(PM/\omega_c\approx0.72\) s at \(W_0=0.8\), but only ≈0.64 s after the burst, where \(g\) is larger <span class="chip c-ass">LINEAR ANALYSIS</span>. The sampled loop with a delayed sensor is stable at 0.5 s and oscillates at 0.6 s <span class="chip c-sim">SIMULATED</span>. A larger \(K_p\) raises \(\omega_c\) and shrinks this margin.</p>
 <h3>Step 5: choosing \(K_p\) <span class="chip c-team">WASEM'S DECISION</span></h3>
 <p><b>Method:</b> the analysis gives the allowed range (stable for \(K_p&gt;0\), sampled loop oscillates above ≈3.9 GHz/K). Inside it, compare candidates in simulation on the same scenarios and pick by a requirement. <span class="chip c-sim">SIMULATED</span>, ideal sensor:</p>
-<table style="width:auto"><thead><tr><th>\(K_p\) [GHz/K]</th><th>S2 \(e_{ss}\) [K]</th><th>S2 settling [s]</th><th>S4 \(e_{ss}\) [K]</th><th>Margin to 3.9</th></tr></thead><tbody>
-<tr><td>0.05</td><td>−1.95</td><td>68</td><td>−4.13</td><td>×78</td></tr>
-<tr><td>0.13</td><td>−0.85</td><td>42</td><td>−1.78</td><td>×30</td></tr>
-<tr><td>0.25</td><td>−0.46</td><td>27</td><td>−0.96</td><td>×16</td></tr>
-<tr style="background:#eef3fc"><td><b>0.5</b></td><td><b>−0.24</b></td><td><b>13</b></td><td><b>−0.49</b></td><td><b>×7.8</b></td></tr>
-<tr><td>1.0</td><td>−0.12</td><td>≈1</td><td>−0.25</td><td>×3.9</td></tr>
-<tr><td>2.0</td><td>−0.06</td><td>≈0.1</td><td>−0.13</td><td>×1.9</td></tr>
+<table style="width:auto"><thead><tr><th>\(K_p\) [GHz/K]</th><th>S2 \(e_{ss}\) [K]</th><th>S2 peak rise [K]</th><th>S2 time to 63% [s]</th><th>S4 \(e_{ss}\) [K]</th><th>Margin to 3.9</th></tr></thead><tbody>
+<tr><td>0.05</td><td>−1.95</td><td>1.95</td><td>3.9</td><td>−4.13</td><td>×78</td></tr>
+<tr><td>0.13</td><td>−0.85</td><td>0.85</td><td>1.4</td><td>−1.78</td><td>×30</td></tr>
+<tr><td>0.25</td><td>−0.46</td><td>0.46</td><td>0.7</td><td>−0.96</td><td>×16</td></tr>
+<tr style="background:#eef3fc"><td><b>0.5</b></td><td><b>−0.24</b></td><td><b>0.24</b></td><td><b>0.4</b></td><td><b>−0.49</b></td><td><b>×7.8</b></td></tr>
+<tr><td>1.0</td><td>−0.12</td><td>0.12</td><td>0.2</td><td>−0.25</td><td>×3.9</td></tr>
+<tr><td>2.0</td><td>−0.06</td><td>0.07</td><td>0.1</td><td>−0.13</td><td>×1.9</td></tr>
 </tbody></table>
-<p class="note">Settling: time to stay within 2% of the final change after the burst. S1 (cold start) is the same for every gain: no overshoot and ≈45 s at \(f_{max}\), because P has no integrator, so there is no windup.</p>
+<p class="note">S1 (cold start) is the same for every gain: no overshoot and ≈45 s at \(f_{max}\), because P has no integrator, so there is no windup.</p>
+<div class="warn"><span class="lbl">"Settling time" can mislead here</span><br>A 2% criterion gives ≈13 s for \(K_p=0.5\), but 2% of a 0.24 K change is 0.005 K. Most of the correction happens via the fast die pole (≈5 s) within 0.2–0.4 s; the tiny tail is the slow heatsink pole (≈61 s). For a thermal problem the questions are <i>how hot</i> and <i>for how long</i>, hence peak rise and time to 63%. Without control the burst heats the die by 10.5 K over about a minute; with \(K_p=0.5\) the rise stops at 0.24 K in under a second.</div>
 <figure class="fig"><img src="data:image/png;base64,{{PS2IMG}}" alt="P controller on the S2 burst for four gains" style="max-width:100%;border:1px solid #e6e3dc;border-radius:8px"><figcaption>Die temperature after the S2 burst for four gains. Higher \(K_p\) gives a smaller remaining error, but it never reaches zero.</figcaption></figure>
 <div class="eq key">\[ K_p = 0.5\ \tfrac{\text{GHz}}{\text{K}}\qquad f_{req}=1.146\ \text{GHz}+0.5\,(T_{ref}-T_{meas}) \]</div>
 <div class="addbox"><span class="lbl">Why 0.5</span>
 <ul>
 <li><b>Meets \(|e_{ss}|\le1\) K</b> for both the burst (S2) and the cooling fault (S4). 0.13 fails S4.</li>
-<li><b>Fast enough:</b> settles in ≈13 s, against a fast thermal time constant of ≈5 s.</li>
+<li><b>Fast enough:</b> caps the burst at 0.24 K, with 63% of the response within 0.4 s.</li>
 <li><b>Margin:</b> the 3.9 limit was computed at \(W=1\). At \(f=1.3\) GHz, \(g\approx130\) W/GHz and the limit drops to ≈3.1, so 0.5 is still ≈6× below it.</li>
 <li><b>Noise:</b> the controller multiplies sensor noise: \(\Delta f=K_p\cdot\text{noise}\). With ~0.2 K noise <span class="chip c-ass">ASSUMPTION</span>, \(K_p=2\) makes \(f\) jump ≈±0.4 GHz (near saturation); 0.5 gives ≈±0.1 GHz.</li>
 <li><b>P is the baseline:</b> PI will remove \(e_{ss}\), so P doesn't need an aggressive gain. 0.5 is also a reasonable starting point for PI.</li>
 </ul></div>
 <p class="add"><b>The trade-off in one line:</b> a higher \(K_p\) gives a smaller error and a faster response, but less stability margin and more noise sensitivity. If the team picks a noisy sensor model, rerun with \(K_p=0.25\).</p>
-<div class="ask"><span class="lbl">In the defense</span><br>"We chose \(K_p=0.5\) GHz/K: it meets \(|e_{ss}|\le1\) K for the burst and the cooling fault, settles in about 13 s, and stays 6–8× below the gain at which the sampled loop starts to oscillate, which leaves room for sensor noise."</div>
+<div class="ask"><span class="lbl">In the defense</span><br>"We chose \(K_p=0.5\) GHz/K: it meets \(|e_{ss}|\le1\) K for the burst and the cooling fault, caps the burst at 0.24 K within half a second, and stays 6–8× below the gain at which the sampled loop starts to oscillate, which leaves room for sensor noise."</div>
 
 <h3>Summary: what the P controller can and can't do</h3>
 <table><thead><tr><th>Can</th><th>Can't</th></tr></thead><tbody>
 <tr><td>Hold 75 °C exactly at the design point \((W_0, f_0)\)</td><td>Remove the error when the workload or cooling changes: \(e_{ss}=-10.5/(1+73.3K_p)\) K for the burst, never 0</td></tr>
-<tr><td>Reduce a disturbance's effect by \(1+K_pgP_T(0)\) (≈37× at \(K_p=0.5\))</td><td>Use an arbitrarily high gain: sampling, saturation and noise limit it</td></tr>
+<tr><td>Reduce a disturbance's effect by \(1+K_pgP_T(0)\) (≈37× at \(K_p=0.5\))</td><td>Use an arbitrarily high gain: sampling, saturation, noise and delay limit it</td></tr>
 <tr><td>React within seconds, with no windup (no integrator)</td><td>Adapt \(f_0\) by itself. That's what the integrator in PI does</td></tr>
 </tbody></table>
-<div class="ask"><span class="lbl">Next: PI</span><br>An integrator keeps adding up the error until it is zero, so it "finds" the right \(f_0\) by itself. This is the open question in section 7: which circuit element integrates?</div>
+<div class="ask"><span class="lbl">Next: PI (section 12)</span><br>An integrator keeps adding up the error until it is zero, so it "finds" the right \(f_0\) by itself.</div>
 
 
 <p class="note">Sources: Routh procedure, <span dir="rtl">תרגול 1</span>; closed-loop Routh example, <span dir="rtl">תרגול 2</span>, p. 3; disturbance transfer function \(H_d=P/(1+D_cP)\), <span dir="rtl">תרגול 4</span>; final value theorem, <span dir="rtl">תרגול 3</span> and the formula sheet.</p>
 </article>
+<article class="item" id="s12"><header class="ih"><span class="num">12</span><h2>Designing the PI controller (S2, S1, S4)</h2><span class="tag">Design steps 1–7 · Ki = 0.12</span></header>
+<p>Same operating point and plant as section 11. Design steps 1–4 and the final choice are Wasem's; the comparisons are <span class="chip c-sim">SIMULATED</span> on the shared loop and Role 1's plant, ideal sensor unless stated. Code: <code>PIController</code> in <code>role2_classical_control/controllers.py</code>, comparison script <code>run_pi.py</code>.</p>
+
+<h3>Step 1: controller form and two decisions <span class="chip c-team">WASEM'S DECISION</span></h3>
+<div class="eq key">\[ f_{req}=f_0+K_p\,e+K_i\int_0^t e\,d\tau,\qquad C(s)=K_p+\frac{K_i}{s}=\frac{K_ps+K_i}{s} \]<div class="cap">\(K_i\) in GHz/(K·s); the PI zero is at \(s=-K_i/K_p\)</div></div>
+<ul>
+<li><b>Keep \(f_0=1.146\) GHz</b> as feedforward. The integrator starts at 0 and only supplies the <i>change</i> (≈ −0.12 GHz after the burst), so it converges faster and winds up less. \(e_{ss}=0\) either way: that depends only on the pole at \(s=0\).</li>
+<li><b>Keep \(K_p=0.5\) GHz/K.</b> One change at a time (P → P+I), and \(K_p\) is already limited by sampling (≈3.9), delay margin (≈0.6 s), noise and saturation (section 11).</li>
+</ul>
+
+<h3>Step 2: loop gain and characteristic polynomial</h3>
+<div class="eq">\[ L(s)=\Big(K_p+\frac{K_i}{s}\Big)\,g\,P_T(s)=\frac{(K_ps+K_i)(1374.75\,s+73.32)}{s\,(300s^2+66s+1)} \]</div>
+<div class="eq key">\[ 300s^3+(66+1374.75K_p)\,s^2+(1+73.32K_p+1374.75K_i)\,s+73.32K_i=0 \]<div class="cap">third order: the integrator adds one state, a pole at \(s=0\)</div></div>
+
+<h3>Step 3: Routh, with \(K_p=0.5\)</h3>
+<div class="eq">\[ 300s^3+753.4s^2+(37.66+1374.75K_i)\,s+73.32K_i=0 \]</div>
+<table style="width:auto"><thead><tr><th></th><th>col 1</th><th>col 2</th></tr></thead><tbody>
+<tr><td>\(s^3\)</td><td>\(300\)</td><td>\(37.66+1374.75K_i\)</td></tr>
+<tr><td>\(s^2\)</td><td>\(753.4\)</td><td>\(73.32K_i\)</td></tr>
+<tr><td>\(s^1\)</td><td>\(\dfrac{28373+1\,013\,740\,K_i}{753.4}\)</td><td>\(0\)</td></tr>
+<tr><td>\(s^0\)</td><td>\(73.32K_i\)</td><td>\(0\)</td></tr>
+</tbody></table>
+<div class="eq key">\[ s^1:\ K_i>-0.0280,\qquad s^0:\ K_i>0\qquad\Rightarrow\qquad \text{stable for every } K_i>0 \]</div>
+<p class="add">Routh gives no upper limit. What does limit \(K_i\): phase margin (the integrator adds lag), delay and sampling (Routh assumes neither), windup in saturation, and, on the low side, convergence that becomes too slow.</p>
+
+<h3>Step 4: steady-state error</h3>
+<div class="eq">\[ E(s)=-\frac{d\,P_T(s)}{1+C(s)\,g\,P_T(s)}\cdot\frac{0.2}{s}=-\frac{0.2\,d\,P_T(s)}{s+(K_ps+K_i)\,g\,P_T(s)} \]</div>
+<div class="eq key">\[ e_{ss}=\lim_{s\to0}s\,E(s)=-\frac{0.2\cdot0\cdot d\cdot P_T(0)}{0+K_i\,g\,P_T(0)}=0 \]</div>
+<p>Valid because all poles of \(sE(s)\) are the closed-loop poles, which are in the left half-plane for \(K_i>0\) (step 3). Any constant disturbance, including the cooling fault, gives \(e_{ss}=0\).</p>
+
+<h3>Step 5: candidates and margins</h3>
+<p>Candidates place the zero \(K_i/K_p\) from two decades below \(\omega_c\approx2.3\) rad/s up to \(\omega_c\). Predicted extra phase lag at \(\omega_c\): \(\arctan(\omega_z/\omega_c)\). <span class="chip c-ass">LINEAR ANALYSIS</span>, continuous time:</p>
+<table style="width:auto"><thead><tr><th>\(K_i\) [GHz/(K·s)]</th><th>Zero [rad/s]</th><th>PM, \(W_0=0.8\)</th><th>Delay margin</th><th>PM, after burst</th><th>Delay margin</th></tr></thead><tbody>
+<tr><td>0 (P)</td><td>–</td><td>94.2°</td><td>0.72 s</td><td>93.7°</td><td>0.64 s</td></tr>
+<tr><td>0.01</td><td>0.02</td><td>93.7°</td><td>0.72 s</td><td>93.3°</td><td>0.64 s</td></tr>
+<tr><td>0.05</td><td>0.10</td><td>91.7°</td><td>0.70 s</td><td>91.5°</td><td>0.62 s</td></tr>
+<tr style="background:#eef3fc"><td><b>0.12</b></td><td><b>0.24</b></td><td><b>88.2°</b></td><td><b>0.67 s</b></td><td><b>88.4°</b></td><td><b>0.60 s</b></td></tr>
+<tr><td>0.5</td><td>1.00</td><td>71.8°</td><td>0.51 s</td><td>73.3°</td><td>0.47 s</td></tr>
+<tr><td>1.2</td><td>2.40</td><td>54.1°</td><td>0.32 s</td><td>56.1°</td><td>0.31 s</td></tr>
+</tbody></table>
+<p class="note">Predictions held: ≈6° lost at 0.12 (predicted 6.0°), 22° at 0.5 (predicted 23.5°). At 1.2 the loss is 40°, not 46°, because the extra low-frequency gain moves \(\omega_c\) up to 2.95 rad/s.</p>
+<p><span class="chip c-sim">SIMULATED</span>, no anti-windup yet:</p>
+<table style="width:auto"><thead><tr><th>Controller</th><th>S2 peak rise</th><th>S2: \(|e|&lt;0.05\) K for good after</th><th>Largest sensor delay still stable</th><th>S1 overshoot</th></tr></thead><tbody>
+<tr><td>P</td><td>0.236 K</td><td>never (−0.236 K)</td><td>0.5 s</td><td>0.24 K (offset)</td></tr>
+<tr><td>PI 0.01</td><td>0.222 K</td><td>80.6 s</td><td>0.5 s</td><td>10.9 K</td></tr>
+<tr><td>PI 0.05</td><td>0.210 K</td><td>16.5 s</td><td>0.5 s</td><td>16.3 K</td></tr>
+<tr><td>PI 0.12</td><td>0.197 K</td><td>7.0 s</td><td>0.5 s</td><td>17.2 K</td></tr>
+<tr><td>PI 0.5</td><td>0.164 K</td><td>1.9 s</td><td>0.4 s</td><td>17.6 K</td></tr>
+<tr><td>PI 1.2</td><td>0.138 K</td><td>1.1 s</td><td>0.2 s</td><td>17.7 K</td></tr>
+</tbody></table>
+<div class="warn"><span class="lbl">Windup is not a tuning problem</span><br>Every PI removes the S2 and S4 error, but without anti-windup <b>every</b> PI overshoots the cold start by 11–18 K (up to ≈92 °C). During ≈45 s at \(f_{max}\) the error is up to 50 K and the integral collects it.</div>
+
+<h3>Step 6: anti-windup (conditional clamping, section 8) <span class="chip c-sim">SIMULATED</span></h3>
+<table style="width:auto"><thead><tr><th>\(K_i\)</th><th>S1 overshoot, no clamping</th><th>S1 overshoot, clamping</th><th>S1 settles to ±0.05 K</th><th>Leaves \(f_{max}\) at</th></tr></thead><tbody>
+<tr><td>P</td><td>–</td><td>0.236 K (offset)</td><td>never</td><td>48.2 s</td></tr>
+<tr><td>0.01</td><td>10.9 K</td><td><b>0.141 K</b></td><td>165 s</td><td>48.2 s</td></tr>
+<tr><td>0.05</td><td>16.3 K</td><td><b>0.077 K</b></td><td>88 s</td><td>48.2 s</td></tr>
+<tr style="background:#eef3fc"><td><b>0.12</b></td><td>17.2 K</td><td><b>0.048 K</b></td><td><b>51 s</b></td><td>48.2 s</td></tr>
+<tr><td>0.5</td><td>17.6 K</td><td><b>0.018 K</b></td><td>49 s</td><td>48.2 s</td></tr>
+<tr><td>1.2</td><td>17.7 K</td><td><b>0.041 K</b></td><td>49 s</td><td>48.7 s</td></tr>
+</tbody></table>
+<figure class="fig"><img src="data:image/png;base64,{{PIS1IMG}}" alt="S1 cold start: P, PI without and with anti-windup" style="max-width:100%;border:1px solid #e6e3dc;border-radius:8px"><figcaption>Cold start at full load. Without anti-windup the PI overshoots to 92 °C; with conditional clamping it behaves like P during warm-up and then removes P's offset.</figcaption></figure>
+<ul>
+<li>The integrator stays frozen through the whole warm-up (\(f_{try}>f_{max}\) and \(e>0\) from \(t=0\)), so every PI leaves \(f_{max}\) exactly when P does, and the overshoot drops ≈100×. It unfreezes only in the last ≈0.31 K before the target: \(e=(1.3-1.146)/0.5\).</li>
+<li>S2 and S4 are identical with and without clamping: the burst and the fault never saturate, so clamping never acts there.</li>
+</ul>
+<p class="add">What overshoot remains is <b>not windup</b>. \(f_0\) was designed for \(W_0=0.8\) but S1 runs at \(W=1\), so after warm-up the P term alone would settle 0.24 K too hot. A small \(K_i\) removes that offset slowly, which is why the overshoot <i>shrinks</i> as \(K_i\) grows up to 0.5; at 1.2 the lower phase margin takes over.</p>
+
+<h3>Step 7: robustness to the sensor <span class="chip c-ass">ASSUMED NOISE 0.2 K, DELAY 0.3 s</span></h3>
+<p>The team's sensor model is not agreed yet, so the candidates were rerun with assumed noise and delay. Last 300 s of S2, true die temperature:</p>
+<table style="width:auto"><thead><tr><th>Sensor</th><th>Controller</th><th>S2 peak</th><th>\(T_d\) jitter (std)</th><th>\(f\) jitter (std)</th><th>S4 peak</th></tr></thead><tbody>
+<tr><td rowspan="4">Noise 0.2 K</td><td>P</td><td>0.52 K</td><td>0.072 K</td><td>106 MHz</td><td>0.75 K</td></tr>
+<tr><td>PI 0.05</td><td>0.37 K</td><td>0.073 K</td><td>107 MHz</td><td>0.31 K</td></tr>
+<tr style="background:#eef3fc"><td><b>PI 0.12</b></td><td><b>0.36 K</b></td><td><b>0.076 K</b></td><td><b>108 MHz</b></td><td><b>0.28 K</b></td></tr>
+<tr><td>PI 0.5</td><td>0.33 K</td><td>0.086 K</td><td>114 MHz</td><td>0.31 K</td></tr>
+<tr><td rowspan="4">Noise 0.2 K<br>+ delay 0.3 s</td><td>P</td><td>0.67 K</td><td>0.109 K</td><td>112 MHz</td><td>0.89 K</td></tr>
+<tr><td>PI 0.05</td><td>0.44 K</td><td>0.112 K</td><td>113 MHz</td><td>0.39 K</td></tr>
+<tr style="background:#eef3fc"><td><b>PI 0.12</b></td><td><b>0.47 K</b></td><td><b>0.118 K</b></td><td><b>115 MHz</b></td><td><b>0.41 K</b></td></tr>
+<tr><td>PI 0.5</td><td>0.63 K</td><td>0.161 K</td><td>135 MHz</td><td>0.57 K</td></tr>
+</tbody></table>
+<p class="add">0.05 and 0.12 behave almost the same in every case; 0.5 degrades once noise and delay combine (little phase margin left). The ≈106 MHz frequency jitter comes from \(K_p\), not \(K_i\): it matches \(K_p\sigma=0.5\cdot0.2=0.1\) GHz, and the integrator averages noise out. A noisy sensor is a reason to revisit \(K_p\) (fallback 0.25, keeping \(K_i/K_p\)), not \(K_i\).</p>
+
+<h3>Choice <span class="chip c-team">WASEM'S DECISION</span></h3>
+<div class="eq key">\[ K_p=0.5\ \tfrac{\text{GHz}}{\text{K}},\quad K_i=0.12\ \tfrac{\text{GHz}}{\text{K·s}},\qquad f_{req}=1.146+0.5\,e+0.12\!\int e\,dt\quad\text{(conditional clamping)} \]</div>
+<div class="addbox"><span class="lbl">Why 0.12</span>
+<ul>
+<li><b>Keeps P's robustness</b> while the sensor model is still open: same 0.5 s delay tolerance, phase margin 94° → 88°.</li>
+<li><b>Fast enough for a thermal system:</b> S2 error gone in 7 s against the heatsink's 61 s; S1 settles to ±0.05 K in 51 s with 0.048 K overshoot.</li>
+<li><b>Textbook placement:</b> the zero at \(K_i/K_p=0.24\) rad/s is about \(\omega_c/10\).</li>
+<li><b>Why not 0.5:</b> 7 s → 1.9 s is thermally negligible (peak 0.20 vs 0.16 K) but costs 15° of phase margin, drops the delay tolerance to 0.4 s and degrades with noise plus delay.</li>
+<li><b>Recheck</b> only if the agreed sensor has ≥0.4 s delay or noise well above 0.2 K.</li>
+</ul></div>
+<figure class="fig"><img src="data:image/png;base64,{{PIS2IMG}}" alt="S2 burst: P vs PI" style="max-width:100%;border:1px solid #e6e3dc;border-radius:8px"><figcaption>After the burst, P stays 0.24 K too hot; PI peaks at 0.20 K and is back within 0.05 K after 7 s.</figcaption></figure>
+<figure class="fig"><img src="data:image/png;base64,{{PIS4IMG}}" alt="S4 cooling fault: P vs PI" style="max-width:100%;border:1px solid #e6e3dc;border-radius:8px"><figcaption>Cooling fault: P ends 0.49 K too hot; PI peaks at 0.03 K and returns to 75 °C. PI also removed P's offset at \(W=1\) before the fault.</figcaption></figure>
+<div class="ask"><span class="lbl">In the defense</span><br>"We kept \(K_p=0.5\) and added \(K_i=0.12\), which puts the PI zero a decade below crossover. The error goes to zero within seconds, the phase margin drops by only 6°, and the loop tolerates the same 0.5 s sensor delay as P. Conditional clamping cut the cold-start overshoot from 17 K to 0.05 K."</div>
+
+<h3>Summary: P vs PI <span class="chip c-sim">SIMULATED</span></h3>
+<table><thead><tr><th></th><th>P (\(K_p=0.5\))</th><th>PI (\(K_p=0.5\), \(K_i=0.12\), clamping)</th></tr></thead><tbody>
+<tr><td>S2 burst: peak rise / final error</td><td>0.236 K / −0.236 K</td><td>0.197 K / 0 (within 0.05 K after 7 s)</td></tr>
+<tr><td>S4 cooling fault: peak / final error</td><td>0.491 K / −0.491 K</td><td>0.034 K / 0</td></tr>
+<tr><td>S1 cold start: overshoot / ±0.05 K</td><td>0.236 K offset / never</td><td>0.048 K / 51 s</td></tr>
+<tr><td>Phase margin / delay margin (after burst)</td><td>93.7° / 0.64 s</td><td>88.4° / 0.60 s</td></tr>
+<tr><td>Needs anti-windup?</td><td>No</td><td>Yes (17 K overshoot without it)</td></tr>
+<tr><td>Order of the closed loop</td><td>2</td><td>3</td></tr>
+</tbody></table>
+<p class="note">Sources: Routh procedure, <span dir="rtl">תרגול 1</span>; final value theorem, <span dir="rtl">תרגול 3</span> and the formula sheet; gain and phase margins, <span dir="rtl">תרגול 7</span>.</p>
+</article>
 <div class="part">Part IV · Status</div>
 
-<article class="item" id="s12"><header class="ih"><span class="num">12</span><h2>Assumptions and open decisions</h2></header>
+<article class="item" id="s13"><header class="ih"><span class="num">13</span><h2>Assumptions and open decisions</h2></header>
 <p>Every result in this booklet depends on the values below. If one changes, the numbers change, but the method stays the same.</p>
 <table><thead><tr><th>Item</th><th>Value used</th><th>Status</th></tr></thead><tbody>
 <tr><td>Target die temperature \(T_{ref}\)</td><td>75 °C</td><td><span class="chip c-team">TEAM ASSUMPTION</span></td></tr>
@@ -343,33 +454,33 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <tr><td>Thermal parameters \(C_d, C_h, R_{dh}, R_{ha}\)</td><td>20 J/K, 100 J/K, 0.3 K/W, 0.5 / 0.7 K/W</td><td><span class="chip c-ass">ASSUMPTION</span> (Role 1)</td></tr>
 <tr><td>Power model</td><td>\(P=10+50\,W f^2\) W, \(f\) in GHz</td><td><span class="chip c-ass">ASSUMPTION</span> (Role 1). The \(f^2\) exponent is a simplification (section 4)</td></tr>
 <tr><td>Time step \(dt\)</td><td>0.1 s (simulation and controller)</td><td><span class="chip c-team">TEAM ASSUMPTION</span></td></tr>
-<tr><td>Frequency limits</td><td>0.5 … 1.3 GHz</td><td><span class="chip c-prop">PROPOSAL</span> (section 9)</td></tr>
-<tr><td>Frequency units in code</td><td>GHz</td><td><span class="chip c-prop">PROPOSAL</span></td></tr>
+<tr><td>Frequency limits</td><td>0.5 … 1.3 GHz</td><td><span class="chip c-prop">PROPOSAL</span> (section 9; D-001, awaiting Sharbel)</td></tr>
+<tr><td>Saturation block</td><td>Role 1: <code>saturate_frequency()</code>, called by the shared loop</td><td><span class="chip c-team">TEAM</span> (section 8)</td></tr>
+<tr><td>Frequency units in code</td><td>GHz</td><td><span class="chip c-prop">PROPOSAL</span> (D-003)</td></tr>
 <tr><td>Temperature sensor</td><td>Ideal: no noise, bias or delay</td><td><span class="chip c-ass">ASSUMPTION</span>; a sensor model is still to be agreed</td></tr>
 <tr><td>Scenario numbers</td><td>Workload levels, event at t = 1000 s, fault size</td><td><span class="chip c-ass">PLACEHOLDERS</span> (section 10)</td></tr>
 <tr><td>P controller gain</td><td>\(K_p=0.5\) GHz/K, \(f_0=1.146\) GHz</td><td><span class="chip c-team">ROLE 2 DECISION</span> (section 11)</td></tr>
+<tr><td>PI controller</td><td>\(K_p=0.5\) GHz/K, \(K_i=0.12\) GHz/(K·s), \(f_0=1.146\) GHz, conditional clamping</td><td><span class="chip c-team">ROLE 2 DECISION</span> (section 12; D-011). Recheck with the agreed sensor model</td></tr>
 </tbody></table>
 <h3>Still to be decided by the team</h3>
 <ul>
 <li>A <b>safety limit \(T_{max}\)</b> above 75 °C, and what happens above it (emergency throttle, alarm, shutdown). Over-temperature protection is a separate layer from regulation.</li>
 <li>What happens when the chip is <b>too hot even at \(f_{min}\)</b> (with the proposed limits: a cooling fault with \(R_{ha}&gt;1.92\) K/W). Frequency alone can't fix it, so fault detection must raise an alarm.</li>
-<li>A <b>sensor model</b> (noise level, bias, delay), needed for realistic gains and for sensor-fault detection.</li>
-<li>Who owns the <b>saturation block</b>: the plant (hardware limit) or the controller.</li>
+<li>A <b>sensor model</b> (noise level, bias, delay), needed for sensor-fault detection and to recheck \(K_p\), \(K_i\).</li>
 </ul>
 </article>
 
-<article class="item" id="s13"><header class="ih"><span class="num">13</span><h2>What comes next</h2></header>
+<article class="item" id="s14"><header class="ih"><span class="num">14</span><h2>What comes next</h2></header>
 <table><thead><tr><th>Step</th><th>What it adds</th><th>Status</th></tr></thead><tbody>
 <tr><td>Open-loop baseline</td><td>Shows why control is needed: at \(f_{max}\) the chip settles at 100.6 °C</td><td>Done <span class="chip c-sim">SIMULATED</span></td></tr>
 <tr><td>Threshold (on/off) controller</td><td>Simplest feedback; oscillates around the target</td><td>Done</td></tr>
 <tr><td>P controller</td><td>Smooth control; small remaining error</td><td>Done (section 11)</td></tr>
-<tr><td><b>PI controller</b></td><td>Integral action removes the steady-state error</td><td><b>Next</b></td></tr>
-<tr><td>Anti-windup</td><td>Keeps PI well-behaved when the frequency hits its limits (section 8)</td><td>Planned</td></tr>
+<tr><td>PI controller</td><td>Integral action removes the steady-state error</td><td>Done (section 12)</td></tr>
+<tr><td>Anti-windup</td><td>Keeps PI well-behaved when the frequency hits its limits (section 8)</td><td>Done (section 12, step 6)</td></tr>
 <tr><td>Observer and state feedback (Role 3)</td><td>Estimates the unmeasured heatsink temperature; modern control</td><td>Planned</td></tr>
 <tr><td>Fault detection (Role 4)</td><td>Detects cooling and sensor faults from the observer's residual</td><td>Planned</td></tr>
 <tr><td>Comparison (Role 6)</td><td>All controllers on the same scenarios, with the same metrics</td><td>Planned</td></tr>
 </tbody></table>
-<div class="ask"><span class="lbl">Open question for PI</span><br>Which circuit element acts as an <b>integrator</b>, so that a PI controller drives the steady-state error to zero? (Section 7 uses the electrical analogy for P.)</div>
 </article>
 
 <div class="part">Appendices</div>
@@ -382,6 +493,8 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <tr><td>CMOS</td><td>The transistor technology of modern chips; its switching power is \(\alpha C V^2 f\)</td></tr>
 <tr><td>P, PI</td><td>Proportional, proportional-integral controller</td></tr>
 <tr><td>FVT</td><td>Final value theorem</td></tr>
+<tr><td>PM</td><td>Phase margin: \(180°+\angle L(j\omega_c)\), where \(|L(j\omega_c)|=1\)</td></tr>
+<tr><td>Delay margin</td><td>Largest pure delay the loop tolerates: \(PM\,[\text{rad}]/\omega_c\)</td></tr>
 <tr><td>S1–S4</td><td>Our four test scenarios (section 10)</td></tr>
 <tr><td>TAU</td><td>Tel Aviv University</td></tr>
 </tbody></table>
@@ -409,15 +522,23 @@ The anti-windup logic and Role 3's observer must use \(f_{applied}\), not \(f_{r
 <li>Why must you check stability (Routh) before using the final value theorem?</li>
 <li>Your S2 prediction is ~15% larger than the simulation. Why? Is that a problem?</li>
 <li>Why did we choose \(K_p=0.5\) GHz/K and not 2? What would change with a noisy sensor?</li>
+<li>A 2% settling time of 13 s sounds slow. Why is it not, in this problem?</li>
+<li>Which circuit element integrates? Why don't the plant's own capacitors remove the error?</li>
+<li>Routh says PI is stable for any \(K_i&gt;0\). What actually limits \(K_i\)?</li>
+<li>Why does a PD controller <i>not</i> remove the steady-state error?</li>
+<li>Why does freezing the integrator whenever \(f\) is saturated (ignoring the sign of \(e\)) work worse than conditional clamping?</li>
+<li>After clamping, the S1 overshoot <i>shrinks</i> as \(K_i\) grows (up to 0.5). Why? Is that windup?</li>
+<li>A delay leaves \(|L(j\omega)|\) unchanged. Why does it still destabilize the loop? Why is the delay margin smaller after the burst?</li>
+<li>Why \(K_i=0.12\) and not 0.5? If the sensor turns out noisy, which gain do you change, and why?</li>
 </ol>
 </article>
 <article class="item" id="sC"><header class="ih"><span class="num">C</span><h2>Sources</h2></header>
 <ul>
-<li><b>Course materials</b> <span class="chip c-off">OFFICIAL</span>: TAU Introduction to Control Theory, semester A 2026–27. Tutorial 1 (transfer functions, Routh criterion), Tutorial 2 (block diagrams, closed-loop Routh example, p. 3), Tutorial 3 (stability, steady-state error, final value theorem), Tutorial 4 (second-order systems, disturbances), and the course formula sheet. Course notice on the bonus project, 16 Nov 2026.</li>
+<li><b>Course materials</b> <span class="chip c-off">OFFICIAL</span>: TAU Introduction to Control Theory, semester A 2026–27. Tutorial 1 (transfer functions, Routh criterion), Tutorial 2 (block diagrams, closed-loop Routh example, p. 3), Tutorial 3 (stability, steady-state error, final value theorem), Tutorial 4 (second-order systems, disturbances), Tutorial 7 (gain and phase margins), and the course formula sheet. Course notice on the bonus project, 16 Nov 2026.</li>
 <li><b>Plant model and parameters:</b> developed by Role 1 for this project; illustrative values, not calibrated to a real GPU.</li>
 <li><b>CMOS dynamic power</b> \(P=\alpha C V^2 f\): the standard relation found in any digital VLSI textbook.</li>
 <li><b>Real GPU clock example:</b> NVIDIA H100 SXM5, base 1590 MHz, boost 1980 MHz. TechPowerUp GPU database, techpowerup.com/gpu-specs/h100-sxm5.c3900.</li>
-<li><b>All simulation results</b> come from the team's own Python simulation, with the assumptions in section 12.</li>
+<li><b>All simulation results</b> come from the team's own Python simulation, with the assumptions in section 13. Scripts: <code>role2_classical_control/run_p_s2.py</code>, <code>run_pi.py</code>.</li>
 </ul>
 </article>
 </main>

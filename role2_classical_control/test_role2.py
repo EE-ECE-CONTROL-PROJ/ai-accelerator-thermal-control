@@ -60,3 +60,70 @@ def test_p_controller_direction_and_steady_state_error():
     assert ctrl.update(75.0, 74.0, 0.1) > f0   # too cool -> raise f
     log = run_simulation(PController(0.5, f0), s2_burst())
     assert -0.4 < log["e"][-1] < -0.1          # P leaves a (small) negative error after the burst
+
+
+# ---------- PI controller (Kp = 0.5, Ki = 0.12, Wasem 29 Nov 2026) ----------
+
+def _pi(anti_windup=True):
+    from controllers import operating_frequency, PIController
+    return PIController(0.5, 0.12, operating_frequency(0.8, RHA), anti_windup=anti_windup)
+
+
+def test_pi_removes_steady_state_error_after_burst():
+    from scenarios import s2_burst
+    log = run_simulation(_pi(), s2_burst())
+    assert abs(log["e"][-1]) < 1e-3            # P leaves -0.24 K here; PI drives it to 0
+
+
+def test_pi_removes_error_after_cooling_fault():
+    log = run_simulation(_pi(), s4_cooling_fault())
+    assert abs(log["e"][-1]) < 1e-3
+
+
+def test_pi_direction():
+    ctrl = _pi()
+    ctrl.reset()
+    assert ctrl.update(75.0, 76.0, 0.1) < ctrl.f0   # too hot -> lower f
+    ctrl.reset()
+    assert ctrl.update(75.0, 74.0, 0.1) > ctrl.f0   # too cool -> raise f
+
+
+def test_pi_integrator_freezes_only_when_pushing_into_saturation():
+    ctrl = _pi()
+    ctrl.reset()
+    ctrl.update(75.0, 25.0, 0.1)                     # cold: f_try > F_MAX and e > 0
+    assert ctrl.frozen and ctrl.I == 0.0
+    ctrl.update(75.0, 76.0, 0.1)                     # hot: e < 0 pulls out of saturation
+    assert not ctrl.frozen and ctrl.I < 0.0          # integrator unwinds at once
+    ctrl.reset()
+    ctrl.update(75.0, 100.0, 0.1)                    # very hot: f_try < F_MIN and e < 0
+    assert ctrl.frozen and ctrl.I == 0.0
+
+
+def test_pi_anti_windup_prevents_cold_start_overshoot():
+    on = run_simulation(_pi(anti_windup=True), s1_cold_start())
+    off = run_simulation(_pi(anti_windup=False), s1_cold_start())
+    assert on["Td"].max() - 75.0 < 0.2               # simulated 0.048 K
+    assert off["Td"].max() - 75.0 > 5.0              # without clamping: ~17 K windup overshoot
+
+
+def test_comparison_threshold_stays_in_band_but_switches_a_lot():
+    """run_compare.py: on S2 the threshold controller keeps T_d near T_ref, at the cost of chatter."""
+    from run_compare import controllers, metrics
+    from controllers import operating_frequency
+    from scenarios import s2_burst, T_EVENT
+    log = run_simulation(controllers(operating_frequency(0.8, RHA))["Threshold"], s2_burst(w0=0.8, dw=0.2))
+    m = metrics(log, T_EVENT)
+    assert m["max over [K]"] < 1.0                  # band h = 0.5 K (D-012) plus thermal lag (simulated 0.64 K)
+    assert m["switches"] > 100                      # simulated 1185 switches in 800 s
+
+
+def test_comparison_pi_has_smallest_final_error_on_s2_to_s4():
+    from run_compare import controllers, metrics
+    from controllers import operating_frequency
+    from scenarios import s2_burst, s3_heavy_light_heavy, s4_cooling_fault, T_EVENT
+    f0 = operating_frequency(0.8, RHA)
+    for sc in (s2_burst(w0=0.8, dw=0.2), s3_heavy_light_heavy(), s4_cooling_fault()):
+        final = {n: metrics(run_simulation(c, sc), T_EVENT)["final |e| [K]"] for n, c in controllers(f0).items()}
+        assert final["PI"] < 0.01
+        assert final["PI"] < final["P"] and final["PI"] < final["Threshold"]   # with h = 0.5 K the threshold beats P on S4 (0.29 vs 0.49 K)

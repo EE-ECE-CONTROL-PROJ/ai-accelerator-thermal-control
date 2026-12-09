@@ -28,10 +28,12 @@ ALL_SCENARIOS = [scenarios.s1_cold_start, scenarios.s2_burst,
 
 def all_controllers():
     """One instance of every controller class in controllers.py.
-    When Wasem adds P and PI they are picked up here automatically."""
+    New controllers are picked up automatically; one that needs constructor
+    arguments must be added to example_args, or this fails loudly (D-009)."""
     # Example constructor arguments for controllers that need them.
     # These are only for interface checks, not design values.
-    example_args = {"ConstantFrequency": (1.0,), "PController": (0.5, 1.146)}
+    example_args = {"ConstantFrequency": (1.0,), "PController": (0.5, 1.146),
+                    "PIController": (0.5, 0.12, 1.146)}
     out = []
     for name, cls in inspect.getmembers(controllers, inspect.isclass):
         if issubclass(cls, Controller) and cls is not Controller:
