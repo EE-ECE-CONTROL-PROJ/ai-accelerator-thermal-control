@@ -1,0 +1,67 @@
+"""Role 6 (Sami): validation metrics computed from one simulator log.
+
+Input: the log dict returned by simulator.loop.run_simulation, keys from
+PROJECT_SPEC §6 (t, Td, e, f_req, f_applied, P, W). Every metric is computed
+on the window t >= t_start only, so a run can be scored "after the event".
+
+Units: temperature degC, temperature differences K, time s, power W,
+energy J, frequency GHz.
+"""
+import numpy as np
+
+from params import F_MIN, F_MAX, T_REF
+
+SAT_TOL = 1e-9          # [GHz] f_req counts as saturated if outside [F_MIN, F_MAX] by more than this
+SWITCH_TOL = 0.01       # [GHz] a step with |delta f_applied| above this is one "switch" (same as Role 2)
+
+
+def _window(log, t_start):
+    m = log["t"] >= t_start
+    if not np.any(m):
+        raise ValueError("t_start is after the end of the run")
+    return {k: np.asarray(v)[m] for k, v in log.items()}
+
+
+def settling_time(t, e, band, t_start):
+    """Time from t_start until |e| enters `band` [K] and never leaves it again.
+
+    0.0 if |e| <= band for the whole window; NaN if it is still outside at the end.
+    """
+    outside = np.abs(e) > band
+    if not outside.any():
+        return 0.0
+    last = np.nonzero(outside)[0][-1]
+    if last == len(e) - 1:
+        return float("nan")
+    return float(t[last + 1] - t_start)
+
+
+def compute_metrics(log, t_start=0.0, T_ref=T_REF, band=1.0, final_window=100.0):
+    """All Role 6 metrics for one run. Returns a dict {name: value}.
+
+    band          settling band around T_ref [K]
+    final_window  length of the window at the end used for ss_error and ripple [s]
+    """
+    w = _window(log, t_start)
+    t, Td, e, f, f_req, P, W = (w[k] for k in ("t", "Td", "e", "f_applied", "f_req", "P", "W"))
+    dt = float(t[1] - t[0])
+    last = t >= t[-1] - final_window
+    saturated = (f_req < F_MIN - SAT_TOL) | (f_req > F_MAX + SAT_TOL)
+    return {
+        # temperature
+        "peak_Td_C": float(Td.max()),
+        "overshoot_K": float(max(0.0, Td.max() - T_ref)),
+        "ss_error_K": float(np.mean(e[last])),            # signed: < 0 means hotter than T_ref
+        "ripple_K": float(np.ptp(Td[last])),              # peak-to-peak T_d at the end (mean hides oscillation)
+        "rms_e_K": float(np.sqrt(np.mean(e ** 2))),
+        "settling_s": settling_time(t, e, band, t_start),
+        # power / energy
+        "energy_J": float(np.sum(P) * dt),                 # rectangle rule, same dt as the plant
+        "mean_P_W": float(np.mean(P)),
+        # performance
+        "mean_f_GHz": float(np.mean(f)),
+        "work_GHz_s": float(np.sum(W * f) * dt),            # throughput proxy: integral of W * f_applied
+        "sat_pct": float(100.0 * np.mean(saturated)),
+        # actuator activity
+        "switches": int(np.sum(np.abs(np.diff(f)) > SWITCH_TOL)),
+    }
