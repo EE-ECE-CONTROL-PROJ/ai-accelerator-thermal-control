@@ -10,6 +10,10 @@ class HybridDetector:
     dt=0.1 s only; thresholds must be calibrated on independent healthy traces.
     Startup guard waits for five successive |r| <= 1 K samples. It reduces
     sensitivity to initial observer error but can delay faults present at reset.
+    If the first residual exceeds 2 K, quarantine the first 20 s of data
+    from ALL alarm paths. This is a provisional policy for known cold-start
+    noise (0.3 K), not a way to distinguish initial error from a real fault.
+    After quarantine the normal detection paths restart with clean history.
     """
     def __init__(self, cusum_threshold, fast_threshold, slow_threshold, nu=0.005):
         if any(not (v > 0) for v in (cusum_threshold, fast_threshold, slow_threshold, nu)):
@@ -23,6 +27,8 @@ class HybridDetector:
 
     def reset(self):
         self.mean.reset()
+        self._first_sample = True
+        self._recovery_remaining = 0
         self.n = 0
         self.pos = self.neg = 0.0
         self.good = 0
@@ -34,6 +40,14 @@ class HybridDetector:
     def update(self, residual, dt):
         if not isfinite(residual) or abs(dt - 0.1) > 1e-12:
             raise ValueError("finite residual and dt=0.1 required")
+        if self._first_sample:
+            self._first_sample = False
+            if abs(residual) > 2.0:
+                self._recovery_remaining = 200
+        if self._recovery_remaining:
+            self._recovery_remaining -= 1
+            # No startup transient enters the mean, noise or CUSUM history.
+            return False
         self.n += 1
         mean_alarm = self.mean.update(residual, dt)
         startup_alarm = False
