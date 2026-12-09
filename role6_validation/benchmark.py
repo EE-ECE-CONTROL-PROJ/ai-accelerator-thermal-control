@@ -30,7 +30,9 @@ from simulator.loop import run_simulation  # noqa: E402
 from role6_validation.metrics import compute_metrics  # noqa: E402
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
-BAND = 1.0  # settling band [K], Role 6 choice (Threshold ripple is ~0.65 K, so 0.5 K would never "settle")
+BAND = 1.0        # settling band [K], Role 6 choice: Threshold swings about ±0.65 K (≈1.3 K peak-to-peak),
+                  # so with 0.5 K it would never "settle"
+TIGHT_BAND = 0.5  # second band [K], catches steady offsets below 1 K (e.g. StateFB in S4)
 COLORS = {"Threshold": "#f4a261", "P": "#257de0", "PI": "#00b894", "StateFB": "#9b5de5"}
 
 
@@ -48,7 +50,7 @@ def run_all():
             log = run_simulation(ctrl, scenario, observer=obs)
             logs[(scenario.name, name)] = (log, window, t_start)
             rows.append({"scenario": scenario.name, "controller": name,
-                         **compute_metrics(log, t_start=t_start, band=BAND)})
+                         **compute_metrics(log, t_start=t_start, band=BAND, tight_band=TIGHT_BAND)})
     return rows, logs
 
 
