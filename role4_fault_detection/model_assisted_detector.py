@@ -1,4 +1,4 @@
-"""Experimental model-assisted small-bias channel. AI-assisted research code.
+"""Model-assisted small-bias channel for the nominal project model. AI-assisted.
 
 No change to HybridDetector or simulator interfaces. Valid for the nominal
 Euler model, known observer A/L/C, and matching initial state. A cooling or
@@ -11,6 +11,9 @@ from role3_state_space.modern_control import Observer
 from .hybrid_detector import HybridDetector
 
 LIMITS = (24.36831743, 1.57892167, 1.07190578)
+# Run #69: 1.10 times maximum on 100 healthy calibration traces.
+# Rounded upward to six decimal places; fixed for nominal-model use.
+DEFAULT_BIAS_THRESHOLD = 0.245413
 
 
 class ReconstructedBiasScore:
@@ -61,8 +64,12 @@ class ReconstructedBiasScore:
 
 
 class ModelAssistedHybrid:
-    """Hybrid OR calibrated small-bias score; experimental, not approved."""
-    def __init__(self, threshold, observer=None):
+    """Final nominal-model candidate; team review required before integration.
+
+    Supply the actual observer when using a non-default observer design.
+    This detects anomalies, not their cause; dt must be 0.1 s.
+    """
+    def __init__(self, threshold=DEFAULT_BIAS_THRESHOLD, observer=None):
         if not isfinite(threshold) or threshold <= 0:
             raise ValueError("threshold must be finite and positive")
         self.threshold = threshold
