@@ -6,6 +6,8 @@ No shared production files are changed. Only test-local plant perturbations.
 """
 from statistics import median
 from importlib import import_module
+import os
+import pytest
 import numpy as np
 from scipy.signal import ss2tf, lfilter
 from role4_fault_detection.test_hybrid_experiment import (
@@ -132,6 +134,7 @@ def check_safe_mode(emit, threshold):
         thermal = (f"worst_peak_off={max(peaks_off):.2f} worst_peak_on={max(peaks_on):.2f} end_median_on={median(ends_on):.2f}" if peaks_on else "no_alarm")
         emit(f"FINAL_SAFE {kind} bias={bias} {stats} {thermal}")
 
+@pytest.mark.skipif(os.getenv('ROLE4_FULL_EXPERIMENT') != '1', reason='opt-in research sweep')
 def test_final_validation(request, monkeypatch):
     emit = request.config.pluginmanager.get_plugin("terminalreporter").write_line
     threshold, maximum = calibrate_threshold()
