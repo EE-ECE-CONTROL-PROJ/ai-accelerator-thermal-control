@@ -1,6 +1,6 @@
 """Experimental residual-only hybrid. Not a replacement for AdaptiveMeanDetector."""
 from collections import deque
-from math import inf, isfinite
+from math import isfinite
 from .detector import AdaptiveMeanDetector
 
 
@@ -10,10 +10,12 @@ class HybridDetector:
     dt=0.1 s only; thresholds must be calibrated on independent healthy traces.
     Startup guard waits for five successive |r| <= 1 K samples. It reduces
     sensitivity to initial observer error but can delay faults present at reset.
-    If the first residual exceeds 2 K, quarantine the first 20 s of data
-    from ALL alarm paths. This is a provisional policy for known cold-start
-    noise (0.3 K), not a way to distinguish initial error from a real fault.
-    After quarantine the normal detection paths restart with clean history.
+    If the first residual exceeds 2 K, enter adaptive recovery. After at
+    least 6 s, both adjacent 2 s windows must have |mean| <= 0.20 K and
+    RMS <= 0.55 K. Restart detection with clean history when this holds.
+    If not settled within 20 s, raise an unresolved-startup alarm. This
+    experimental policy assumes 0.3 K cold-start noise; it cannot isolate
+    an initial observer error from a simultaneous sensor/cooling fault.
     """
     def __init__(self, cusum_threshold, fast_threshold, slow_threshold, nu=0.005):
         if any(not (v > 0) for v in (cusum_threshold, fast_threshold, slow_threshold, nu)):
@@ -28,7 +30,10 @@ class HybridDetector:
     def reset(self):
         self.mean.reset()
         self._first_sample = True
-        self._recovery_remaining = 0
+        self.recovering = False
+        self.recovery_samples = 0
+        self.recovery_timed_out = False
+        self._recovery_window = deque(maxlen=40)
         self.n = 0
         self.pos = self.neg = 0.0
         self.good = 0
@@ -42,11 +47,30 @@ class HybridDetector:
             raise ValueError("finite residual and dt=0.1 required")
         if self._first_sample:
             self._first_sample = False
-            if abs(residual) > 2.0:
-                self._recovery_remaining = 200
-        if self._recovery_remaining:
-            self._recovery_remaining -= 1
-            # No startup transient enters the mean, noise or CUSUM history.
+            self.recovering = abs(residual) > 2.0
+        if self.recovery_timed_out:
+            return True
+        if self.recovering:
+            self.recovery_samples += 1
+            self._recovery_window.append(residual)
+            if self.recovery_samples >= 60:
+                values = list(self._recovery_window)
+                stable = all(
+                    abs(sum(block) / 20) <= 0.20
+                    and sum(x*x for x in block) / 20 <= 0.55**2
+                    for block in (values[:20], values[20:])
+                )
+                if stable:
+                    self.recovering = False
+                    self.ready = True
+                    self._recovery_window.clear()
+                    # The next sample starts clean alarm histories.
+                    return False
+            if self.recovery_samples >= 200:
+                self.recovering = False
+                self.recovery_timed_out = True
+                self._recovery_window.clear()
+                return True
             return False
         self.n += 1
         mean_alarm = self.mean.update(residual, dt)
