@@ -3,8 +3,13 @@
 Run from the repo root:   python -m role6_validation.robustness
 Same fairness rules as benchmark.py, but the die sensor adds Gaussian noise
 (simulator.sensor.Sensor, noise_std in K). Each (noise level, scenario, controller)
-runs with SEEDS different seeds; the table reports mean and std over the seeds.
+runs with SEEDS different seeds; the table reports mean and sample std (ddof = 1)
+over the seeds, and for settling times the median over the seeds that settled plus
+the count that settled.
 The same seed list is used for every controller, so each one sees the same noise.
+
+"PI+LPF" is a Role 6 what-if, not an owner's design: Role 2's PI, unchanged, behind a
+first-order filter on T_meas (TAU_FILTER, an assumption). It shows what a filter fixes.
 
 NOISE_STDS are ASSUMPTIONS chosen to span "small" to "large" relative to the 0.5 K
 threshold band; they are not a datasheet value. All results are SIMULATED.
@@ -17,14 +22,35 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from role6_validation.benchmark import setups, scenarios, BAND, TIGHT_BAND, COLORS, OUT_DIR  # noqa: E402
+from role6_validation.benchmark import setups as owner_setups, scenarios, BAND, TIGHT_BAND, COLORS, OUT_DIR  # noqa: E402
+from role6_validation.filtered import FilteredController  # noqa: E402
 from role6_validation.metrics import compute_metrics  # noqa: E402
 from simulator.loop import run_simulation  # noqa: E402
 from simulator.sensor import Sensor  # noqa: E402
 
 NOISE_STDS = (0.0, 0.1, 0.3, 0.5)   # [K], assumption
 SEEDS = range(5)
-SHOWN = ("ss_error_K", "ripple_K", "J_per_GHz_s", "work_GHz_s", "f_travel_GHz", "switches")
+TAU_FILTER = 2.0                    # [s], ASSUMPTION: what-if filter for "PI+LPF" (Emad's quick check)
+SHOWN = ("f_travel_GHz", "ripple_K", "J_per_GHz_s", "ss_error_K", "work_GHz_s", "switches")
+COLORS = {**COLORS, "PI+LPF": "#2a9d8f"}
+
+
+def setups():
+    """Owners' four setups plus the Role 6 what-if: Role 2's PI behind a low-pass filter."""
+    out = owner_setups()
+    pi, _ = owner_setups()["PI"]
+    out["PI+LPF"] = (FilteredController(pi, TAU_FILTER), None)
+    return out
+
+
+def summarize(values, key):
+    """Settling times: median over the seeds that settled, plus how many settled
+    (one late band exit would dominate a mean). Others: mean and sample std (ddof=1)."""
+    v = np.asarray(values, dtype=float)
+    if key.startswith("settling"):
+        ok = v[~np.isnan(v)]
+        return {key: float(np.median(ok)) if ok.size else float("nan"), key + "_settled": int(ok.size)}
+    return {key: float(np.mean(v)), key + "_std": float(np.std(v, ddof=1)) if v.size > 1 else 0.0}
 
 
 def run_all():
@@ -41,9 +67,7 @@ def run_all():
             for name, ms in per_ctrl.items():
                 row = {"noise_std_K": noise, "scenario": scenario.name[:2], "controller": name, "runs": len(ms)}
                 for k in ms[0]:
-                    v = np.array([m[k] for m in ms], dtype=float)
-                    row[k] = float(np.mean(v))
-                    row[k + "_std"] = float(np.std(v))
+                    row.update(summarize([m[k] for m in ms], k))
                 rows.append(row)
     return rows
 

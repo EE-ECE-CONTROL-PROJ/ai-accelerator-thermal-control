@@ -17,6 +17,11 @@ Robustness to sensor noise:
 
 Same rules as below, but the die sensor adds Gaussian noise with std 0, 0.1, 0.3, 0.5 K
 (ASSUMPTION: a sweep, not a datasheet value), 5 seeds per level, same seeds for every controller.
+Table: mean and sample std (ddof = 1) over seeds; settling times as the median over the seeds that
+settled, plus `*_settled` = how many of the 5 did.
+Extra row `PI+LPF` (Role 6 what-if, not an owner's design): Role 2's PI unchanged, behind a first-order
+filter on T_meas with tau = 2 s (ASSUMPTION). With noise, `switches` saturates near one per step for
+P/PI, so read `f_travel_GHz` for actuator activity.
 Temperature metrics always score the true T_d (e = T_ref − T_d), never the noisy T_meas.
 
 ## Fairness rules
@@ -26,8 +31,8 @@ Each controller is used exactly as its owner configured it (Role 2 gains from `r
 Role 3 `StateFeedbackController` + `Observer` defaults).
 
 Not identical between controllers (owners' setup choices, kept as they are):
-P and PI use the feed-forward f0 for W = 0.8, StateFB assumes W = 1.0. S1, S3 (after t = 1400 s) and S4
-run at W = 1.0, so part of P's offset there (−0.24 K, −0.49 K in S4) comes from that choice, not only
+P and PI use the feed-forward f0 for W = 0.8, StateFB assumes W = 1.0. All four scenarios end at
+W = 1.0 (S2 after the burst), so the final 100 s window is at W = 1.0 everywhere, and part of P's offset (−0.24 K, −0.49 K in S4) comes from that choice, not only
 from the lack of integral action.
 
 ## Metrics (`metrics.py`), computed on t ≥ t_start (S1: from 0 s; S2–S4: from the event at 1000 s)
@@ -51,8 +56,8 @@ Status: proposed by Sami (Role 6), not yet a team decision.
 | Actuator | `switches` | – | steps with \|Δf_applied\| > 0.01 GHz | each DVFS change costs time and energy on real hardware |
 | | `f_travel_GHz` | GHz | Σ \|Δf_applied\| | total actuator movement, also counts smooth changes that `switches` misses |
 
-Assumptions (Role 6): settling band 1 K (Threshold ripple ≈ 1.3 K peak-to-peak, so a 0.5 K
-band would never settle); throughput ∝ W·f; 100 s final window.
+Assumptions (Role 6): settling band 1 K (Threshold ripple ≈ 1.3 K peak-to-peak, so it shows NaN
+for the 0.5 K band, `settling_tight_s`); throughput ∝ W·f; 100 s final window.
 
 ## Known limitations of these metrics
 - The 1 K and 0.5 K settling bands are Role 6 choices, not requirements. P in S4 sits at −0.49 K,
