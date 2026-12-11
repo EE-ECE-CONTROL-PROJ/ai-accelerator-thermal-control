@@ -24,6 +24,15 @@ filter on T_meas with tau = 2 s (ASSUMPTION). With noise, `switches` saturates n
 P/PI, so read `f_travel_GHz` for actuator activity.
 Temperature metrics always score the true T_d (e = T_ref − T_d), never the noisy T_meas.
 
+Reliability (fault detection) with every controller:
+
+    python -m role6_validation.reliability    # ~3 min; reliability.csv
+
+Rawi's (Role 4) experiment from `role4_fault_detection/PI_VALIDATION.md`, unchanged (his fault cases,
+onsets, noisy sensor, seeds 400–419, `Observer` + `AdaptiveMeanDetector`, safe mode off), run for all
+five setups instead of PI only. The PI row reproduces his table exactly. Metrics: false-alarm runs,
+hits, misses, median and max detection delay [s], peak true T_d from onset through the alarm [°C].
+
 ## Fairness rules
 Same plant and `params.py`, same dt = 0.1 s, same scenarios S1–S4 and initial temperatures
 (Role 2's `scenarios.py`), same ideal sensor, same metric window, no detector or safe mode.
@@ -70,6 +79,5 @@ for the 0.5 K band, `settling_tight_s`); throughput ∝ W·f; 100 s final window
 
 ## Not yet covered
 - Time above T_max: T_max is still TBD in PROJECT_SPEC §7.
-- Reliability (detection delay, false alarms): Role 4's detector is now merged (PR #14); next step.
 - Parameter uncertainty runs (e.g. R_ha, C_d off-nominal). Sensor noise: see robustness.py.
 - CI: `pytest.ini` (shared, Emad) does not list `role6_validation` in `testpaths` yet.
