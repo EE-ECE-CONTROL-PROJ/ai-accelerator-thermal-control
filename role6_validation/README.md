@@ -4,6 +4,8 @@ Fair comparison of every controller on identical workloads (ROLES.md, Role 6).
 **All numbers here are simulated** (ideal sensor, `params.py` values). No real GPU logs exist,
 so the "compare against real GPU logs" item is not done.
 
+**Report:** [REPORT.md](REPORT.md) (validation report: setup, metrics, results, conclusions, limitations).
+
 ## Run
     python -m role6_validation.benchmark      # from the repo root
     pytest role6_validation                   # metric tests
@@ -31,7 +33,9 @@ Reliability (fault detection) with every controller:
 Rawi's (Role 4) experiment from `role4_fault_detection/PI_VALIDATION.md`, unchanged (his fault cases,
 onsets, noisy sensor, seeds 400–419, `Observer` + `AdaptiveMeanDetector`, safe mode off), run for all
 five setups instead of PI only. The PI row reproduces his table exactly. Metrics: false-alarm runs,
-hits, misses, median and max detection delay [s], peak true T_d from onset through the alarm [°C].
+hits, misses, median and max detection delay [s], `delays_over_5s` (how many seeds were slow, Role 6
+choice), peak true T_d from onset through the alarm [°C]. The peak mostly reflects each controller's ripple
+under noise (healthy runs reach almost the same peaks), not what the fault adds.
 
 ## Fairness rules
 Same plant and `params.py`, same dt = 0.1 s, same scenarios S1–S4 and initial temperatures
