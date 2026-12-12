@@ -80,7 +80,7 @@ Under sensor noise, unfiltered P and PI pass the noise straight to the clock; th
 - Noise levels 0, 0.1, 0.3, 0.5 K are a Role 6 assumption (a sweep, not a datasheet value). Same 5 seeds for every controller.
 - With noise, P and PI change frequency on almost every step (about 7,200 to 7,800 switches in 8,000 steps). At 0.1 K their total travel (about 500 GHz) is still below Threshold's (about 950 GHz); it passes Threshold from 0.3 K.
 - A first-order filter (tau = 2 s) cuts PI's travel by about 96 % and recovers the efficiency loss, but does not reduce the T\_d ripple: the slow part of the noise lies inside the loop bandwidth. Switching is reduced, not removed (3,526 switches at 0.5 K).
-- PI keeps its mean error near zero at every noise level; StateFB keeps its +0.84 K offset.
+- PI keeps its mean error within about 0.1 K at every noise level; StateFB keeps its +0.84 K offset.
 
 Data: `robustness_noise.csv`; figure `robustness_noise_S4.png`.
 
@@ -90,7 +90,7 @@ Rawi's detector found every injected fault with no false alarms for all five con
 
 | Controller | Frozen sensor: median delay \[s\] | max delay \[s\] | seeds > 5 s |
 | --- | --- | --- | --- |
-| Threshold | 0.70 | 1.20 | 0 / 20 |
+| Threshold | 0.70 | 1.2 | 0 / 20 |
 | P | 1.30 | 19.6 | 1 / 20 |
 | PI | 1.20 | 17.5 | 1 / 20 |
 | PI+LPF | 1.75 | 22.0 | 2 / 20 |
@@ -108,7 +108,7 @@ Drafted by Claude at Sami's request from the results above; Sami reviews and own
 
 **Recommendation: PI with a filter on the measurement (PI+LPF)**, for this plant and these scenarios (simulated).
 
-1. **Choice and cost.** PI is the only controller that returns exactly to 75 °C in all four scenarios, including the cooling fault, with no ripple and about 11 % less energy per unit of work than Threshold. The cost: two gains to tune, anti-windup is required (the clock is saturated 6–35 % of the time), and without a filter it moves the clock on almost every step once the sensor is noisy.
+1. **Choice and cost.** PI is the only controller that returns exactly to 75 °C in all four scenarios, with no ripple and 6–10 % less energy per unit of work than Threshold. Its costs: two gains to tune, and anti-windup is required (the clock saturates 6 % of the time in S1, 35 % in S3 and 14 % in S4 under 0.5 K noise). Unfiltered under noise, PI moves the clock on almost every step and loses about 3 % of its work (694 vs 718 GHz·s in S4 at 0.5 K); with the filter it keeps 718. The filter has costs too: overshoot rises from about 0.05 to 0.6 K in S1 and S3, and the slowest frozen-sensor detection grows to 22 s. StateFB beats PI+LPF under noise on ripple, actuator travel and energy per unit of work, but it keeps a 0.84 K offset, does about 1 % less work and overshoots 2.4 K after a cold start. PI+LPF is chosen for its zero offset, smaller overshoot and faster typical frozen-sensor detection.
 2. **Why PI reaches 75 °C.** P computes f = f0 + Kp·e, so it only moves away from f0 = 1.146 GHz while an error exists. After the cooling fault the chip needs about 0.90 GHz, so P must stay about 0.49 K too hot. The integral keeps accumulating until it holds that correction by itself, so e goes to zero. StateFB has no integral either, so it keeps a +0.84 K offset.
 3. **Sensor noise.** Unfiltered P and PI pass the noise to the clock (2,270 GHz of travel at 0.5 K, against 34 GHz for StateFB). A filter cuts that travel by about 96 % and restores efficiency, but the T\_d ripple stays about 1 K: the slow part of the noise lies inside the loop bandwidth. The model-based observer of StateFB gives the lowest ripple (0.43 K).
 4. **Fault detection.** For bias and cooling faults the controller does not matter, because the residual comes from the observer. For a frozen sensor it does: smooth control keeps T\_d near the frozen value, so StateFB detects later (median 4.25 s, 6 of 20 seeds above 5 s) than Threshold (0.7 s). Smoothness makes a frozen sensor harder to see.
@@ -125,13 +125,13 @@ Drafted by Claude at Sami's request from the results above; Sami reviews and own
 
 ## Reproduce
 
-From the repo root at commit f7f4d3e (main), with `pip install -r requirements.txt`:
+From the repo root on main after PR #29, with `pip install -r requirements.txt`:
 
 ```
 python -m role6_validation.benchmark     # Results 1, a few seconds
 python -m role6_validation.robustness    # Results 2, about 1 min
 python -m role6_validation.reliability   # Results 3, about 2-3 min
-pytest role6_validation                  # 26 tests
+pytest role6_validation                  # 27 tests
 ```
 
 Emad (Role 5) reran each script in review and got byte-identical CSVs (PRs #21, #24, #25, #27, #28).
