@@ -17,3 +17,23 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest -q
+
+  # `python run_all.py` must pass on main (PROJECT_SPEC §8-9). The figures and the results
+  # table are attached to the run, so reviewers can look at them without running anything.
+  run_all:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python run_all.py
+      - if: always()
+        run: cat figures/results_table.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: figures
+          path: figures/
