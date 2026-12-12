@@ -154,12 +154,41 @@ def run_step(step, work, out_dir, log_dir):
     return StepResult(step, True, time.time() - t0, files, sources)
 
 
+def _cells_match(a, b, rel_tol):
+    if a == b:
+        return True
+    try:
+        x, y = float(a), float(b)
+    except ValueError:
+        return False
+    if math.isnan(x) and math.isnan(y):
+        return True
+    return math.isclose(x, y, rel_tol=rel_tol, abs_tol=1e-12)
+
+
+def tables_match(path_a, path_b, rel_tol=1e-9):
+    """Same header, same text cells, numbers equal within rel_tol.
+
+    Bytes are not enough: another numpy/BLAS version changes the last digits (Wasem saw
+    relative differences up to 2e-11), which is not a stale result.
+    """
+    a, b = _read_rows(path_a), _read_rows(path_b)
+    return len(a) == len(b) and all(
+        len(ra) == len(rb) and all(_cells_match(x, y, rel_tol) for x, y in zip(ra, rb))
+        for ra, rb in zip(a, b))
+
+
+def _read_rows(path):
+    with open(path, newline="") as fh:
+        return list(csv.reader(fh))
+
+
 def stale_tables(results, out_dir):
     """CSV tables whose fresh copy differs from the one committed in the role's results/ folder.
 
-    The scripts are deterministic (fixed seeds), so a difference means someone changed code or
-    parameters without re-running the script, and docs quoting those numbers may be outdated.
-    PNGs are not compared: their bytes change with the matplotlib and font versions.
+    The scripts are deterministic (fixed seeds), so a difference beyond floating-point noise means
+    someone changed code or parameters without re-running the script, and docs quoting those
+    numbers may be outdated. PNGs are not compared: their bytes change with matplotlib and fonts.
     """
     stale = []
     for r in results:
@@ -167,9 +196,8 @@ def stale_tables(results, out_dir):
             committed = os.path.join(ROOT, rel)
             if not name.endswith(".csv") or not os.path.exists(committed):
                 continue
-            with open(committed, "rb") as a, open(os.path.join(out_dir, name), "rb") as b:
-                if a.read() != b.read():
-                    stale.append(rel)
+            if not tables_match(committed, os.path.join(out_dir, name)):
+                stale.append(rel)
     return stale
 
 

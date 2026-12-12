@@ -83,3 +83,15 @@ def test_one_real_step_end_to_end(tmp_path):
     assert "git_commit" in m
     # A second run may wipe the folder, because run_all.py made it.
     assert run_all.main(["--only", "01", "--out", str(out)]) == 0
+
+
+def test_stale_check_ignores_float_noise_but_not_real_changes(tmp_path):
+    base = _write(tmp_path / "a.csv", "scenario,x,y\nS1,75.23614443555843,nan\n")
+    noise = _write(tmp_path / "b.csv", "scenario,x,y\nS1,75.23614443555845,nan\n")
+    real = _write(tmp_path / "c.csv", "scenario,x,y\nS1,75.24,nan\n")
+    renamed = _write(tmp_path / "d.csv", "scenario,x,y\nS2,75.23614443555843,nan\n")
+    shorter = _write(tmp_path / "e.csv", "scenario,x,y\n")
+    assert run_all.tables_match(base, noise)
+    assert not run_all.tables_match(base, real)
+    assert not run_all.tables_match(base, renamed)
+    assert not run_all.tables_match(base, shorter)
