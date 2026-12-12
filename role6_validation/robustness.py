@@ -32,7 +32,7 @@ NOISE_STDS = (0.0, 0.1, 0.3, 0.5)   # [K], assumption
 SEEDS = range(5)
 TAU_FILTER = 2.0                    # [s], ASSUMPTION: what-if filter for "PI+LPF" (Emad's quick check)
 SHOWN = ("f_travel_GHz", "ripple_K", "J_per_GHz_s", "ss_error_K", "work_GHz_s", "switches")
-COLORS = {**COLORS, "PI+LPF": "#2a9d8f"}
+COLORS = {**COLORS, "PI+LPF": "#e63946"}   # clearly apart from PI's green
 
 
 def setups():

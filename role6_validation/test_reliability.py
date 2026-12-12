@@ -2,8 +2,9 @@
 import math
 
 import numpy as np
+import pytest
 
-from role6_validation.reliability import classify
+from role6_validation.reliability import classify, run_case
 
 t = np.arange(10) * 1.0
 Td = np.array([70, 71, 72, 73, 74, 80, 76, 77, 78, 79], dtype=float)
@@ -34,3 +35,9 @@ def test_hit_delay_and_peak_through_alarm():
     assert out == "hit" and delay == 3.0
     assert peak == 80.0                 # max of Td[4..7], alarm sample included
     assert not math.isnan(peak)
+
+
+def test_reproduces_rawis_slow_frozen_sensor_case():
+    # PI_VALIDATION.md: seed 414, frozen sensor at 500 s, PI -> detected after 17.5 s
+    out, delay, _ = run_case("PI", "stuck", 500, 414)
+    assert out == "hit" and delay == pytest.approx(17.5)

@@ -31,6 +31,7 @@ from simulator.loop import run_simulation
 CASES = [("healthy", None), ("bias", 500), ("stuck", 500),
          ("weak cooling", 500), ("weak cooling", 600), ("severe cooling", 600)]   # Rawi's list
 SEEDS = range(400, 420)                                                          # Rawi's seeds
+SLOW_S = 5.0   # [s] Role 6 choice: count of slow detections, so one outlier max is not read as typical
 
 
 def classify(t, alarm, Td, onset):
@@ -73,9 +74,10 @@ def run_all():
                 "case": case, "onset_s": onset if onset is not None else "", "controller": name,
                 "runs": len(res), "false_alarms": out.count("false"), "hits": len(delays),
                 "misses": out.count("miss"),
-                "median_delay_s": median(delays) if delays else float("nan"),
-                "max_delay_s": max(delays) if delays else float("nan"),
-                "peak_Td_C": max(peaks) if peaks else float("nan"),
+                "median_delay_s": round(median(delays), 2) if delays else float("nan"),
+                "max_delay_s": round(max(delays), 2) if delays else float("nan"),
+                "delays_over_5s": sum(d > SLOW_S for d in delays),
+                "peak_Td_C": round(max(peaks), 2) if peaks else float("nan"),
             })
             print(rows[-1], flush=True)
     return rows
