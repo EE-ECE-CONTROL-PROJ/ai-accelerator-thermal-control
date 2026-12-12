@@ -57,6 +57,16 @@ TAU course PDFs (tutorials, formula sheet, syllabus) are not in this repo and ar
     pip install -r requirements.txt
     pytest                                                # runs every role's tests from the repo root
 
+## Rebuild every figure and the results table
+    python run_all.py              # ~2 min; everything lands in figures/ (not committed)
+    python run_all.py --quick      # ~10 s; skips Role 6's noise and reliability sweeps
+    python run_all.py --list       # which script makes which figure
+
+`figures/results_table.md` is the comparison table (overshoot, steady-state error, max T_d,
+average power, detection delay), generated from the CSVs, never typed by hand.
+`figures/manifest.json` records the git commit and package versions. CI runs the full command on
+every PR and attaches `figures/` to the run.
+
 ## Code layout
 | Folder / file | Owner | What |
 |---|---|---|
@@ -67,7 +77,7 @@ TAU course PDFs (tutorials, formula sheet, syllabus) are not in this repo and ar
 | `role6_validation/` | Role 6, Sami | benchmarks, comparison plots, validation report (to create) |
 | `params.py` | whole team (proposal D-010) | every shared number: plant parameters, frequency limits, T_ref, dt |
 | `simulator/` | Role 5, Emad | shared simulation loop (from Wasem's), sensor, observer and detector slots |
-| `tests/`, `requirements.txt`, `pytest.ini`, `.github/workflows/`, `CONTRIBUTING.md` | Role 5, Emad | integration tests, environment, CI, Git rules |
+| `run_all.py`, `tests/`, `requirements.txt`, `pytest.ini`, `.github/workflows/`, `CONTRIBUTING.md` | Role 5, Emad | integration tests, environment, CI, Git rules |
 | `docs/PROJECT_SPEC.md`, `docs/DECISIONS.md` | whole team (Role 5, Emad, keeps them up to date) | spec and decisions; changes need team approval |
 
 Interfaces every module follows: [PROJECT_SPEC.md §4–6](docs/PROJECT_SPEC.md).
