@@ -6,6 +6,6 @@
 - Noise and seeds / faults (type, onset, magnitude, duration): TBD
 - Actuator constraints / performance target: TBD
 - Metrics and acceptance criteria (defined before run): TBD
-- Raw output paths / plot paths / reproduction command: TBD
+- Raw output paths / plot paths / reproduction command: `python run_all.py` writes every figure and table to `figures/<step>_<name>.*`, the comparison table to `figures/results_table.md` and the commit id to `figures/manifest.json`
 - Actual result, failed runs, uncertainties: Not run
 - Interpretation, limitations, follow-up: TBD
