@@ -5,7 +5,7 @@ Run from the repo root:
     python -m demo.fan_failure --live         # same runs, played back in a window for the talk
     python -m demo.fan_failure --gif          # also demo/results/fan_failure.gif (offline backup)
 
-The chip warms up from cold under full load (Role 2's S1), the fan dies at FAN_FAIL_S, and three
+The chip warms up from cold under full load (Role 2's S1), the fan dies at FAN_FAIL_S, and two
 runs show what happens next, on the same noisy sensor and the same noise seed:
 
   1. PI             Role 2's PI exactly as Role 6 benchmarks it; detector on, safe mode off
@@ -18,11 +18,12 @@ it only picks the scenario numbers below and draws the result. All numbers are S
 What the scene shows (with the default numbers):
   * without control (F_MAX) the die would head for ~261 °C (printed, not plotted: at F_MAX the chip
     is already above 90 °C before the fault, which is Role 2's baseline story, not this one);
-  * PI saturates at F_MIN within seconds but still settles above T_ref (~81 °C), because even
+  * PI chatters down to F_MIN (it stays there from ~420 s) but the die keeps heading above T_ref,
+    towards 81.25 °C (81.16 °C at 1500 s), because even
     F_MIN makes more heat than a dead fan removes. From the controller's side this only looks
     like saturation; the residual alarm is what says "the plant changed";
   * safe mode reaches F_MIN at once instead of after PI's ~120 s of noisy descent, so the die dips
-    first, but both settle at the same ~81 °C; its bigger value is for faults the controller
+    first, but both end near the same ~81 °C; its bigger value is for faults the controller
     cannot see, e.g. a stuck sensor (Rawi's PR 23).
   * our params.py plant has no leakage term, so there is no thermal runaway (the plan PDF's
     "wow moment" needs Role 1's leakage model).
@@ -34,6 +35,9 @@ import sys
 
 import numpy as np
 import matplotlib
+
+# The interactive default for --live, read before Role 2/6 modules switch matplotlib to Agg on import.
+_DEFAULT_BACKEND = matplotlib.get_backend()
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "role2_classical_control"))  # Role 2 modules import `plant` directly
@@ -52,7 +56,7 @@ FAN_FAIL_S = 300.0   # [s] fan dies; Role 5 plan PDF. The old starter scenarios.
 RHA_DEAD = 2.2       # [K/W] heatsink-to-air with a dead fan; Rawi's "severe cooling" case
 NOISE_STD = 0.3      # [K] sensor noise; Rawi's level before 500 s. Team noise level not agreed yet.
 SEED = 400           # first of Rawi's seeds (role4_fault_detection/PI_VALIDATION.md)
-T_END = 1500.0       # [s] long enough to see the die settle after the fault (S1 alone stops at 800 s)
+T_END = 1500.0       # [s] long enough to see the die approach its new steady state (S1 alone stops at 800 s)
 T_LIMIT = 90.0       # [°C] "real chips have a hard limit around 90 °C" (plan PDF); T_max still TBD
 WINDOW_S = 20.0      # [s] AdaptiveMeanDetector compares a 20 s mean of the residual to its threshold
 
@@ -140,7 +144,6 @@ def summarize(logs, fan_fail_s=FAN_FAIL_S):
             "false_alarm": bool(first.size and t_alarm < fan_fail_s),
             "delay_s": round(t_alarm - fan_fail_s, 2) if first.size else float("nan"),
             "Td_at_fault_C": round(float(np.interp(fan_fail_s, t, Td)), 2),
-            "peak_Td_C": round(float(Td[after].max()), 2),
             "final_Td_C": round(float(Td[-1]), 2),
             "final_f_GHz": round(float(log["f_applied"][-1]), 3),
             "t_over_limit_s": round(float(t[hot[0]] - fan_fail_s), 1) if hot.size else float("nan"),
@@ -280,7 +283,7 @@ def main(argv=None):
     import matplotlib.pyplot as plt
     if args.live:
         # Role 2/6 modules pick the Agg backend on import; ask matplotlib for the interactive default.
-        plt.switch_backend(os.environ.get("MPLBACKEND") or matplotlib.rcsetup._auto_backend_sentinel)
+        plt.switch_backend(_DEFAULT_BACKEND)
 
     logs = run_demo(args.fan_fail, args.rha_dead, args.noise, args.seed)
     rows = summarize(logs, args.fan_fail)
@@ -298,7 +301,7 @@ def main(argv=None):
           f"at F_MIN: {steady_state_Td(F_MIN, args.rha_dead):.1f} °C (T_ref {T_REF:g} °C)")
     for r in rows:
         print(f"  {r['run']:20s} alarm {r['alarm_s']:7.1f} s (+{r['delay_s']:.1f} s)  "
-              f"peak {r['peak_Td_C']:6.1f} °C  at {T_END:g} s {r['final_Td_C']:6.1f} °C  "
+              f"at {T_END:g} s {r['final_Td_C']:6.1f} °C  "
               f"f {r['final_f_GHz']:.2f} GHz" + ("  FALSE ALARM before the fault" if r["false_alarm"] else ""))
 
     if args.gif:

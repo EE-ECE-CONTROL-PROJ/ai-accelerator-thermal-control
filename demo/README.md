@@ -7,6 +7,7 @@ team review. **All numbers are simulated** (`params.py` plant, no real GPU logs)
 
     python -m demo.fan_failure            # demo/results/fan_failure.png + fan_failure.csv, prints the story
     python -m demo.fan_failure --live     # plays the runs back in a window (~25 s) for the talk
+                                          # rehearse it on the presentation laptop; keep the GIF as backup
     python -m demo.fan_failure --gif      # also demo/results/fan_failure.gif (backup if live fails; not committed)
 
 Also step 11 of `python run_all.py`.
@@ -29,10 +30,10 @@ Sami's `reliability.py` (only R_ha(t) changes).
 
 - The detector alarms **4.9 s** after the fan dies, with no alarm before it.
 - PI is pushed to F_MIN but cannot hold 75 °C: even F_MIN makes more heat than a dead fan removes,
-  so the die settles at **81.2 °C** (formula: 25 + (0.3 + 2.2)·22.5 = 81.25 °C). From the
+  so the die heads for **81.25 °C** (25 + (0.3 + 2.2)·22.5; 81.16 °C at 1500 s, still rising). From the
   controller's side this only looks like saturation. The residual alarm is what says "the plant changed".
 - Safe mode reaches F_MIN at once instead of after PI's ~120 s noisy descent, so the die dips to
-  ~68 °C first, but both end at the same temperature. Safe mode matters more for faults the controller
+  ~68 °C first, but both end near the same temperature. Safe mode matters more for faults the controller
   cannot see, like a stuck sensor (Rawi's PR 23).
 - Without any control (F_MAX) the die would head for ~261 °C.
 
