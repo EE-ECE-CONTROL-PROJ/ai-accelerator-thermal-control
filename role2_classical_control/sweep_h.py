@@ -1,5 +1,5 @@
 """
-Threshold band h sweep on S1-S4 (simulated). Evidence for the choice of h (D-012).
+Threshold band h sweep on S1-S4 (simulated). First evidence for the choice of h (D-012).
 
 For each h and each sensor noise level, runs the threshold controller on the same
 S1-S4 scenarios as run_compare.py and reports the worst case over the scenarios:
@@ -8,8 +8,8 @@ S1-S4 scenarios as run_compare.py and reports the worst case over the scenarios:
     mean f     mean applied frequency [GHz], averaged over S1-S4
     energy     integral of P dt [kJ], averaged over S1-S4
 
-Sensor noise: 0 K (ideal) plus 0.1 K and 0.3 K, ASSUMED values only. The team has
-not agreed the sensor model yet (SYSTEM_ARCHITECTURE.md, Q2).
+Sensor noise: 0 K (ideal), 0.1 K (assumed) and 0.3 K (agreed by the team, D-013).
+One seed only; retune_noise.py averages 20 seeds and is the evidence for D-014.
 
 Run from this folder:  python sweep_h.py   ->  results/sweep_h.csv
 """
@@ -25,7 +25,7 @@ from simulation import run_simulation
 from simulator.sensor import Sensor
 
 HS = [0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]   # band h [K]
-NOISE = [0.0, 0.1, 0.3]                           # sensor noise std [K], assumed
+NOISE = [0.0, 0.1, 0.3]                           # sensor noise std [K]
 SEED = 1
 
 

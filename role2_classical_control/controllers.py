@@ -13,7 +13,7 @@ Sign convention (SYSTEM_ARCHITECTURE.md): e = T_ref - T_meas.
 
 Status: ConstantFrequency, ThresholdController, PController and
 PIController (with conditional-clamping anti-windup) are done.
-Gains are Wasem's design choices: STUDY_NOTES §11 (P) and §12 (PI).
+Gains are Wasem's design choices: STUDY_NOTES §11 (P), §12 (PI) and D-014 (retune for noise).
 """
 
 from plant import F_MIN, F_MAX

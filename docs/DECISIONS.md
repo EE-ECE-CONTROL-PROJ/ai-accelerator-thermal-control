@@ -80,10 +80,20 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Spec version / commit: not yet in PROJECT_SPEC.md
 
 ## D-013 — Working sensor-noise level for simulations: 0.3 K (interim)
-- Status: Proposed: decided by Wasem, notified Emad, Rawi, Sami, Ewan on 16 Dec 2026 (WhatsApp); interim until the 17 Dec 2026 team meeting
+- Status: Accepted: the whole team agreed on 0.3 K (confirmed by Wasem, 18 Dec 2026). First proposed by Wasem on 16 Dec 2026 as an interim value
 - Date / owner / reviewers: 16 Dec 2026 / Wasem (Role 2) / Emad (Role 5, owns the sensor model), Rawi (Role 4), Sami (Role 6), Ewan (Role 3)
 - Question and alternatives: which sensor noise to use by default until the sensor model is agreed (SYSTEM_ARCHITECTURE.md Q2). In use so far: 0.2 K (D-011 robustness runs), 0.1 / 0.3 K (D-012), 0.3 K (Role 4 PI_VALIDATION before its noise fault, Role 5 fan-failure demo PR #32), sweep 0 / 0.1 / 0.3 / 0.5 K (Role 6 REPORT).
 - Decision and rationale: white Gaussian noise, std 0.3 K, on the die-temperature reading, as the default for simulations until the meeting decides. Chosen from the sensor side, not to suit a controller: a readout in whole °C (NVML returns the GPU temperature as an unsigned integer in °C) has quantization error of std 1/√12 ≈ 0.29 K. Gaussian and white is a simplification (quantization error is uniform and not white when the temperature changes slowly). 0.3 K is also what Roles 4 and 5 already use, so no one has to rerun.
 - Evidence and source: NVML `nvmlDeviceGetTemperature` signature (unsigned int, °C), https://docs.nvidia.com/holoscan/archive/3.5.0/api/cpp/typedef_nvml__wrapper_8h_1a9341222f4ff133f5ecd35065269fea29.html . Simulated, PI (D-011) on S1, t = 200–800 s, seeds 400–404: noise 0.1 / 0.2 / 0.3 / 0.5 K gives f_applied std 0.05 / 0.11 / 0.16 / 0.23 GHz, time at a frequency limit 0 / 0.5 / 4 / 17 %, T_d std 0.04 / 0.08 / 0.11 / 0.17 K, mean T_d error within 0.11 K at every level.
 - Impact on APIs, model, experiments: no code or interface change (Sensor(noise_std=...) already exists). Role 2: at 0.3 K, D-012 says raise h to 0.75–1.0 K, and the PI chatter (Role 6 REPORT, next steps) needs a measurement filter or retune; both are Role 2 follow-ups. Role 4 thresholds were validated at 0.3 K. Not a value in params.py until the team approves (D-010).
+- Spec version / commit: not yet in PROJECT_SPEC.md
+
+## D-014 — PI gains and threshold band retuned for 0.3 K sensor noise (Role 2)
+- Status: Proposed: decided by Wasem on 18 Dec 2026; Sami, Rawi and Emad still to be notified. Supersedes the gains in D-011 and the band in D-012
+- Date / owner / reviewers: 18 Dec 2026 / Wasem (Role 2) / Sami (Role 6, most affected), Rawi (Role 4), Emad (Role 5)
+- Question and alternatives: D-011 and D-012 asked for a recheck once the noise was agreed (D-013). PI candidates (Kp / Ki): 0.5 / 0.12, 0.35 / 0.084, 0.25 / 0.06, 0.25 / 0.12, 0.15 / 0.036. h: 0.5, 0.75, 1.0 K. Also considered: a measurement filter in the PI.
+- Decision and rationale: Kp = 0.25 GHz/K, Ki = 0.06 GHz/(K·s), f0 and conditional clamping unchanged; h = 0.75 K. Clock jitter is about Kp·σ, so Kp is halved; Ki/Kp = 0.24 rad/s is kept, so the PI zero does not move. Jitter 156 → 78 MHz, time at a frequency limit 4.0 → 0.02%, delay margin 0.60 → 1.18 s, phase margin 88° → 87°, worst overshoot under noise 0.44 → 0.43 K. Cost: ideal-sensor S2 peak 0.20 → 0.35 K, and 7.0 → 10.2 s to return within 0.05 K. h = 0.75 K (2.5σ) gives 116 → 76 switches/min for 1.17 → 1.42 K overshoot. The P controller stays at Kp = 0.5 GHz/K, because at 0.25 its S4 error is 0.96 K.
+- Filter: not included now. It would cut the remaining clock movement but costs phase margin and adds a state. Possible later extension.
+- Evidence and source: role2_classical_control/retune_noise.py, results/retune_noise.csv (simulated, 20 seeds, S1–S4); README "Retune for the agreed sensor noise".
+- Impact on APIs, model, experiments: no interface change. role6_validation imports these gains: test_reproduces_rawis_slow_frozen_sensor_case fails (10.4 s instead of 17.5 s), and the Role 6 tables and report need a rerun (Sami). role4_fault_detection/validate_pi.py has 0.5 / 0.12 hardcoded (Rawi). The fan-failure demo in PR #32 uses this PI (Emad).
 - Spec version / commit: not yet in PROJECT_SPEC.md
