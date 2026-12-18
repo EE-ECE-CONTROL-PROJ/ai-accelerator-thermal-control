@@ -89,7 +89,7 @@ outdated since the move to EE-ECE-CONTROL-PROJ. Needs a superseding entry, plus 
 - Spec version / commit: not yet in PROJECT_SPEC.md
 
 ## D-014 — PI gains and threshold band retuned for 0.3 K sensor noise (Role 2)
-- Status: Proposed: decided by Wasem on 18 Dec 2026; Sami, Rawi and Emad still to be notified. Supersedes the gains in D-011 and the band in D-012
+- Status: Proposed: decided by Wasem on 18 Dec 2026; notified Sami, Rawi and Emad on 18 Dec 2026 (GitHub, in the PR for this change). Supersedes the gains in D-011 and the band in D-012
 - Date / owner / reviewers: 18 Dec 2026 / Wasem (Role 2) / Sami (Role 6, most affected), Rawi (Role 4), Emad (Role 5)
 - Question and alternatives: D-011 and D-012 asked for a recheck once the noise was agreed (D-013). PI candidates (Kp / Ki): 0.5 / 0.12, 0.35 / 0.084, 0.25 / 0.06, 0.25 / 0.12, 0.15 / 0.036. h: 0.5, 0.75, 1.0 K. Also considered: a measurement filter in the PI.
 - Decision and rationale: Kp = 0.25 GHz/K, Ki = 0.06 GHz/(K·s), f0 and conditional clamping unchanged; h = 0.75 K. Clock jitter is about Kp·σ, so Kp is halved; Ki/Kp = 0.24 rad/s is kept, so the PI zero does not move. Jitter 156 → 78 MHz, time at a frequency limit 4.0 → 0.02%, delay margin 0.60 → 1.18 s, phase margin 88° → 87°, worst overshoot under noise 0.44 → 0.43 K. Cost: ideal-sensor S2 peak 0.20 → 0.35 K, and 7.0 → 10.2 s to return within 0.05 K. h = 0.75 K (2.5σ) gives 116 → 76 switches/min for 1.17 → 1.42 K overshoot. The P controller stays at Kp = 0.5 GHz/K, because at 0.25 its S4 error is 0.96 K.
