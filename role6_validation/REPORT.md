@@ -112,7 +112,7 @@ Drafted by Claude at Sami's request from the results above; Sami reviews and own
 
 1. **Choice and cost.** PI is the only controller that returns exactly to 75 °C in all four scenarios, with no ripple and 6–10 % less energy per unit of work than Threshold. Its costs: two gains to tune, anti-windup is required (the clock saturates 6 % of the time in S1 and 35 % in S3), and a little more overshoot after the D-014 retune (0.35 K in S2). Against StateFB: PI has no steady offset (StateFB stays 0.84 K cool and does about 1 % less work) and much less cold-start overshoot (0.10 vs 2.4 K); StateFB has less ripple and clock movement under noise.
 2. **Why PI reaches 75 °C.** P computes f = f0 + Kp·e, so it only moves away from f0 = 1.146 GHz while an error exists. After the cooling fault the chip needs about 0.90 GHz, so P must stay about 0.49 K too hot. The integral keeps accumulating until it holds that correction by itself, so e goes to zero. StateFB has no integral either, so it keeps a +0.84 K offset.
-3. **Sensor noise.** At the agreed 0.3 K, the retuned PI moves the clock half as much as before (722 GHz of travel) but still on almost every step. A filter cuts that by about 97 % without improving the T\_d ripple, and it adds overshoot and costs phase margin. That is why it stays an extension: it helps the actuator, not the temperature.
+3. **Sensor noise.** At the agreed 0.3 K, the retuned PI moves the clock half as much as before (722 GHz of travel) but still on almost every step. A filter cuts that by about 97 % without improving the T\_d ripple, and it adds overshoot and costs phase margin. That is why it stays an extension: it helps the actuator, not the temperature. One gain in fault detection: its worst frozen-sensor delay is shorter than PI's (8.4 vs 10.4 s), though its median is slower (2.7 vs 1.55 s).
 4. **Fault detection.** For bias and cooling faults the controller does not matter, because the residual comes from the observer. For a frozen sensor it does: smooth control keeps T\_d near the frozen value, so StateFB detects later (median 4.25 s, 6 of 20 seeds above 5 s) than Threshold (0.7 s). The retuned PI is slower in the median (1.55 vs 1.2 s) but its worst case improved (10.4 vs 17.5 s).
 5. **Next steps.** Ewan (Role 3): add integral action to StateFB to remove the 0.84 K offset, and check its 2.4 K overshoot after a cold start. Wasem (Role 2): if the filter is revisited, check it against the phase-margin limit. Team: fix T\_max and test parameter uncertainty.
 
@@ -136,6 +136,6 @@ python -m role6_validation.reliability   # Results 3, about 2-3 min
 pytest role6_validation                  # 27 tests
 ```
 
-Emad (Role 5) reran each script in review and got byte-identical CSVs (PRs #21, #24, #25, #27, #28, #29); results before D-014 are in the git history.
+Emad (Role 5) reran each script in review and got byte-identical CSVs (PRs #21, #24, #25, #27, #28, #29, #36); results before D-014 are in the git history.
 
 AI use: the Role 6 code, tests and this report's draft were written with Claude (AI) at Sami's request. Metric choices were proposed by Claude and approved by Sami. The conclusions were also drafted by Claude at Sami's request; Sami reviews them and must be able to explain each one.
