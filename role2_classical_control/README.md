@@ -87,8 +87,9 @@ AI use: the PI code, tests, comparison script and robustness runs were written w
 
 - Jitter is about Kp·σ, so Kp is the gain to lower; Ki barely changes it. Halving Kp halves the jitter.
 - Ki/Kp = 0.24 rad/s is unchanged, so the PI zero does not move and the phase margin stays at about 87°.
+- Why Ki = 0.06 and not 0.12 (same Kp, so the same jitter): 0.12 recovers faster (5.2 vs 10.2 s, ideal sensor), but that saves only about 0.1 K for a few seconds. 0.06 adds less phase lag and keeps more margin for a slow sensor (phase margin 87° vs 77°, delay margin 1.18 vs 1.00 s). The sensor timing is not yet a team decision, so the margin was preferred. Both gains are stable and meet the 1 K limit here; with bursts every few seconds, 0.12 would be worth reconsidering.
 - Cost: a higher and slower burst response with an ideal sensor. Under noise the worst overshoot is the same.
-- h = 0.75 K is 2.5σ. It gives 34% fewer switches than 0.5 K for 0.25 K more overshoot.
+- h = 0.75 K is 2.5σ. It gives 34% fewer switches than 0.5 K for 0.25 K more overshoot. Under noise the threshold controller goes past the 1 K limit (1.42 K; it was already 1.17 K at h = 0.5 K). This is accepted because it is only the simple reference, not the recommended controller.
 - P keeps Kp = 0.5: at 0.25 its S4 error would be 0.96 K, right at the 1 K limit. So P and PI no longer share the same Kp.
 - Not solved: the clock still moves at almost every sample. A measurement filter (Role 6's PI+LPF idea) would cut that further, at the price of phase margin. Left as a possible extension.
 
