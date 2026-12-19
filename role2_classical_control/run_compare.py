@@ -5,10 +5,13 @@ Same scenarios, same plant, same saturation and same dt for every controller,
 so the comparison is fair (STUDY_NOTES / WORKLOAD_SCENARIOS: one baseline set).
 
 Controllers (all Wasem's design choices, see DECISIONS.md):
-    Threshold  h = 0.5 K, F_MIN / F_MAX           (D-012, 5 Dec 2026, from sweep_h.py)
+    Threshold  h = 0.75 K, F_MIN / F_MAX          (D-014, 18 Dec 2026; was 0.5 K, D-012)
     P          Kp = 0.5 GHz/K, f0 = 1.146 GHz       (27 Nov 2026)
-    PI         Kp = 0.5, Ki = 0.12 GHz/(K*s), f0,   (D-011, 29 Nov 2026)
+    PI         Kp = 0.25, Ki = 0.06 GHz/(K*s), f0,  (D-014, 18 Dec 2026; was 0.5 / 0.12, D-011)
                conditional-clamping anti-windup
+
+PI and h were retuned for the agreed 0.3 K sensor noise (D-013), see retune_noise.py.
+P keeps Kp = 0.5: at 0.25 its S4 error would grow from 0.49 to 0.96 K (limit 1 K).
 
 Run from this folder:  python run_compare.py
 Prints one metrics table per scenario, writes results/compare_metrics.csv and saves:
@@ -38,7 +41,10 @@ from controllers import ThresholdController, PController, PIController, operatin
 from scenarios import s1_cold_start, s2_burst, s3_heavy_light_heavy, s4_cooling_fault, T_EVENT
 from simulation import run_simulation, T_REF
 
-W0, KP, KI, H = 0.8, 0.5, 0.12, 0.5
+W0 = 0.8                    # design workload for f0
+KP_P = 0.5                  # P controller [GHz/K]
+KP_PI, KI = 0.25, 0.06      # PI controller [GHz/K], [GHz/(K*s)] (D-014)
+H = 0.75                    # threshold band [K] (D-014)
 
 # Same palette as run_pi.py. The threshold switches every ~1 s, so it is drawn thin,
 # light and underneath; P is dashed and PI solid so the two stay distinct where they overlap.
@@ -52,8 +58,8 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 def controllers(f0):
     return {
         "Threshold": ThresholdController(h=H),
-        "P": PController(KP, f0),
-        "PI": PIController(KP, KI, f0),
+        "P": PController(KP_P, f0),
+        "PI": PIController(KP_PI, KI, f0),
     }
 
 
@@ -118,7 +124,7 @@ def plot(results, key, ylabel, fname, ref=None):
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     f0 = operating_frequency(W0, RHA, T_REF)
-    print(f"f0 = {f0:.4f} GHz, Kp = {KP} GHz/K, Ki = {KI} GHz/(K*s), threshold band h = {H} K\n")
+    print(f"f0 = {f0:.4f} GHz, P: Kp = {KP_P} GHz/K, PI: Kp = {KP_PI} GHz/K, Ki = {KI} GHz/(K*s), threshold band h = {H} K\n")
 
     results, rows = [], []
     for sc, t0, window in scenarios():
