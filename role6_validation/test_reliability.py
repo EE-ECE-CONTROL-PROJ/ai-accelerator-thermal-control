@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from role6_validation.reliability import classify, run_case
+from role2_classical_control.controllers import PIController
 
 t = np.arange(10) * 1.0
 Td = np.array([70, 71, 72, 73, 74, 80, 76, 77, 78, 79], dtype=float)
@@ -38,6 +39,9 @@ def test_hit_delay_and_peak_through_alarm():
 
 
 def test_reproduces_rawis_slow_frozen_sensor_case():
-    # PI_VALIDATION.md: seed 414, frozen sensor at 500 s, PI -> detected after 17.5 s
-    out, delay, _ = run_case("PI", "stuck", 500, 414)
+    # PI_VALIDATION.md: seed 414, frozen sensor at 500 s, PI -> detected after 17.5 s.
+    # Rawi validated PI with Kp = 0.5, Ki = 0.12, f0 = 1.146 (hard-coded in validate_pi.py),
+    # so the PI is built with those gains here, independent of Role 2's current tuning.
+    pi = PIController(Kp=0.5, Ki=0.12, f0=1.146)
+    out, delay, _ = run_case("PI", "stuck", 500, 414, setup=(pi, None))
     assert out == "hit" and delay == pytest.approx(17.5)
