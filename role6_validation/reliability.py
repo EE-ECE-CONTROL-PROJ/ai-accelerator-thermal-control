@@ -46,7 +46,9 @@ def classify(t, alarm, Td, onset):
     return "hit", float(t[first] - onset), float(np.max(Td[start:first + 1]))
 
 
-def run_case(name, case, onset, seed):
+def run_case(name, case, onset, seed, setup=None):
+    """One run. `setup` = (controller, observer or None) overrides setups()[name];
+    `name` is then only a label and is not used."""
     scenario = s1_cold_start()
     sensor = NoiseStepSensor()
     if case == "bias":
@@ -56,7 +58,7 @@ def run_case(name, case, onset, seed):
     elif case in ("weak cooling", "severe cooling"):
         r = 0.7 if case == "weak cooling" else 2.2
         scenario.rha = lambda t, r=r: 0.5 if t < onset else r
-    ctrl, obs = setups()[name]
+    ctrl, obs = setup if setup is not None else setups()[name]
     log = run_simulation(ctrl, scenario, sensor=sensor, observer=obs or Observer(),
                          detector=AdaptiveMeanDetector(), safe_mode=False, seed=seed)
     return classify(log["t"], log["alarm"], log["Td"], onset)

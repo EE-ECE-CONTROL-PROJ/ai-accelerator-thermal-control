@@ -18,10 +18,10 @@ Robustness to sensor noise:
     python -m role6_validation.robustness     # ~1 min; robustness_noise.csv + robustness_noise_S4.png
 
 Same rules as below, but the die sensor adds Gaussian noise with std 0, 0.1, 0.3, 0.5 K
-(ASSUMPTION: a sweep, not a datasheet value), 5 seeds per level, same seeds for every controller.
+(0.3 K is the agreed level, D-013; 0, 0.1 and 0.5 K are a Role 6 sweep, ASSUMPTION), 5 seeds per level, same seeds for every controller.
 Table: mean and sample std (ddof = 1) over seeds; settling times as the median over the seeds that
 settled, plus `*_settled` = how many of the 5 did.
-Extra row `PI+LPF` (Role 6 what-if, not an owner's design): Role 2's PI unchanged, behind a first-order
+Extra row `PI+LPF` (tested extension by Role 6, not the team baseline): Role 2's PI unchanged, behind a first-order
 filter on T_meas with tau = 2 s (ASSUMPTION). With noise, `switches` saturates near one per step for
 P/PI, so read `f_travel_GHz` for actuator activity.
 Temperature metrics always score the true T_d (e = T_ref − T_d), never the noisy T_meas.
@@ -32,7 +32,8 @@ Reliability (fault detection) with every controller:
 
 Rawi's (Role 4) experiment from `role4_fault_detection/PI_VALIDATION.md`, unchanged (his fault cases,
 onsets, noisy sensor, seeds 400–419, `Observer` + `AdaptiveMeanDetector`, safe mode off), run for all
-five setups instead of PI only. The PI row reproduces his table exactly. Metrics: false-alarm runs,
+five setups instead of PI only. With Rawi's gains (0.5 / 0.12) the PI row reproduces his table exactly
+(pinned in `test_reliability.py`); with the D-014 gains it differs (frozen sensor 1.55 / 10.4 s). Metrics: false-alarm runs,
 hits, misses, median and max detection delay [s], `delays_over_5s` (how many seeds were slow, Role 6
 choice), peak true T_d from onset through the alarm [°C]. The peak mostly reflects each controller's ripple
 under noise (healthy runs reach almost the same peaks), not what the fault adds.
