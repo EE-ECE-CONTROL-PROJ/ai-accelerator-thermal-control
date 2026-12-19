@@ -146,3 +146,23 @@ def test_retuned_pi_halves_clock_jitter_under_noise():
 
     old, new = jitter(0.5, 0.12), jitter(KP_PI, KI)
     assert 0.4 < new / old < 0.6                      # simulated, seed 400: 0.153 -> 0.076 GHz (20-seed mean: 0.156 -> 0.078)
+
+
+# ---------- Slowly refreshed sensor (sensor_timing.py) ----------
+
+def test_slow_sensor_holds_its_value_and_applies_the_delay():
+    from sensor_timing import SlowSensor
+    s = SlowSensor(hold=0.5, delay=0.2, noise_std=0.0)
+    s.reset(seed=1)
+    out = [s.read(float(k), k * 0.1) for k in range(60)]    # "temperature" = step number
+    new = [k for k in range(1, 60) if out[k] != out[k - 1]]
+    assert all(b - a == 5 for a, b in zip(new[1:], new[2:]))   # a new value every 0.5 s
+    assert all(out[k] == k - 2 for k in new[1:])               # and it is 0.2 s old
+
+
+def test_retuned_pi_tolerates_the_measured_refresh_better_than_the_old_gains():
+    import numpy as np
+    from sensor_timing import one
+    old, new = (np.mean([one(("PI", g, (0.45, 0.1), 1, s))[0] for s in (400, 401, 402)])
+                for g in ((0.5, 0.12), (0.25, 0.06)))
+    assert new < 1.0 and new < old                             # S2, limit 1 K

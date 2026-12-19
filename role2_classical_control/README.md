@@ -16,6 +16,7 @@ Owner: Wasem. Code written with AI assistance (Claude); design decisions and gai
 | `run_compare.py` | Threshold vs P vs PI on S1–S4, same scenarios; saves `results/compare_temperature.png`, `results/compare_frequency.png`, `results/compare_metrics.csv` |
 | `sweep_h.py` | Threshold band h from 0.1 to 3 K on S1–S4, ideal sensor and assumed noise 0.1 / 0.3 K; saves `results/sweep_h.csv` (evidence for D-012) |
 | `retune_noise.py` | PI gains and band h retuned for the agreed 0.3 K sensor noise, 20 seeds on S1–S4; saves `results/retune_noise.csv` (evidence for D-014) |
+| `sensor_timing.py` | Robustness of PI and threshold to a slowly refreshed sensor (0.45 s, measured on a real GPU) plus 0–0.5 s delay, 20 seeds on S1–S4; saves `results/sensor_timing.csv` |
 | `test_role2.py` | Checks: formula steady state, saturation, threshold direction, fault injection, P error, PI zero error, clamping logic, anti-windup on S1, comparison (threshold band and chatter, PI smallest final error) |
 
 Run from this folder: `python run_baseline.py` and `python -m pytest`.
@@ -93,6 +94,23 @@ AI use: the PI code, tests, comparison script and robustness runs were written w
 - P keeps Kp = 0.5: at 0.25 its S4 error would be 0.96 K, right at the 1 K limit. So P and PI no longer share the same Kp.
 - Not solved: the clock still moves at almost every sample. A measurement filter (Role 6's PI+LPF idea) would cut that further, at the price of phase margin. Left as a possible extension.
 
+### Robustness to a slowly refreshed sensor
+
+`python sensor_timing.py`. On Wasem's laptop GPU (GTX 1650 Max-Q, read through NVML, 19 Dec 2026) the temperature reading refreshes only every 0.455 s, with at most about 0.1 s of extra delay *(measured)*. The table simulates that timing with 0.3 K noise drawn at each refresh (20 seeds, S1–S4). It is a robustness check: the shared `Sensor` has no refresh or delay, and the team has not agreed on a sensor timing yet.
+
+Worst overshoot [K] (simulated):
+
+| Controller | New reading every 0.1 s | 0.45 s refresh | + 0.1 s delay | + 0.3 s delay | + 0.4 s delay |
+|---|---|---|---|---|---|
+| PI 0.5 / 0.12 (D-011) | 0.44 | 1.14 | 1.18 | 1.50 | 1.63 |
+| **PI 0.25 / 0.06 (D-014)** | **0.43** | **0.74** | **0.77** | **0.89** | **0.98** |
+| PI 0.25 / 0.12 | 0.40 | 0.80 | 0.84 | 1.00 | 1.08 |
+| Threshold h = 0.75 K | 1.42 | 2.28 | 2.48 | 2.73 | 2.91 |
+
+- A wrong reading is held for 0.45 s instead of 0.1 s, so the controller pushes the wrong way for longer. The push is about Kp·σ, so the lower Kp helps here too: the D-011 gains pass the 1 K limit, the D-014 gains do not.
+- Ki = 0.12 also works at the measured timing and settles faster (4.5 vs 9.7 s without noise). 0.06 keeps more distance from the 1 K limit.
+- Limits: one laptop GPU read through driver software; other GPUs, or a controller inside the chip, may differ. The measurement does not validate the thermal model.
+
 ### Comparison: threshold vs P vs PI on S1–S4
 
 `python run_compare.py`. Same plant, saturation, dt = 0.1 s and scenarios for all three. Threshold: h = 0.75 K between F_MIN and F_MAX. P: Kp = 0.5. PI: Kp = 0.25, Ki = 0.06 (D-014). Ideal sensor. Metrics from the event onward (S2–S4) or over the whole run (S1). Full numbers: `results/compare_metrics.csv`.
@@ -151,7 +169,7 @@ All results below are simulated (ideal sensor, the same S1–S4, plant, saturati
 
 **Limits of this conclusion:** the model has no cost for a frequency change and the sensor has no delay; stability was checked with a linear model at one operating point, which does not prove stability of the saturated, switched system.
 
-AI use: `run_compare.py`, `sweep_h.py`, `retune_noise.py`, the comparison and noise tests and these tables were produced with Claude from real runs of the code, and the conclusions were drafted with Claude from these tables and reviewed by Wasem. The retune candidates and the recommendation were proposed by Claude; Wasem reviewed them and made the choice. The controllers, scenarios, the choice of h and the recommendation are Wasem's.
+AI use: `run_compare.py`, `sweep_h.py`, `retune_noise.py`, `sensor_timing.py` (and the GPU measurement script behind it), the comparison and noise tests and these tables were produced with Claude from real runs of the code, and the conclusions were drafted with Claude from these tables and reviewed by Wasem. The retune candidates and the recommendation were proposed by Claude; Wasem reviewed them and made the choice. The controllers, scenarios, the choice of h and the recommendation are Wasem's.
 
 ## Be able to explain
 
@@ -171,3 +189,4 @@ AI use: `run_compare.py`, `sweep_h.py`, `retune_noise.py`, the comparison and no
 14. Why, at about the same energy, bang-bang switching between 0.5 and 1.3 GHz gives a lower mean frequency than holding ≈1.03 GHz (hint: P ∝ f²).
 15. Why all three controllers are identical in the S3 light phase, and what that says about the actuator range.
 16. Why h was raised from 0.5 to 0.75 K, what it trades (band width vs number of switches), and when you would change it (sensor noise, DVFS transition cost).
+17. Why a 0.45 s refresh is not the same as a 0.45 s delay, and why it raises the overshoot under noise.
