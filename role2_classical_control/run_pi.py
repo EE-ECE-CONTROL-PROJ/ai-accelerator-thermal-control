@@ -1,8 +1,9 @@
 """
 PI controller vs P on S1, S2 and S4 (simulated, ideal sensor).
 
-Design (Wasem, 29 Nov 2026, STUDY_NOTES §12): Kp = 0.5 GHz/K (same as P),
-Ki = 0.12 GHz/(K*s), f0 = 1.146 GHz, conditional-clamping anti-windup.
+Design (Wasem, 18 Dec 2026, D-014): Kp = 0.25 GHz/K, Ki = 0.06 GHz/(K*s),
+f0 = 1.146 GHz, conditional-clamping anti-windup. Retuned from 0.5 / 0.12 (D-011)
+for the agreed 0.3 K sensor noise. The P controller keeps Kp = 0.5 GHz/K.
 
 Run from this folder:  python run_pi.py
 Prints a metrics table and saves:
@@ -22,8 +23,7 @@ from plant import RHA
 from controllers import PController, PIController, operating_frequency
 from scenarios import s1_cold_start, s2_burst, s4_cooling_fault, T_EVENT
 from simulation import run_simulation, T_REF
-
-W0, KP, KI = 0.8, 0.5, 0.12
+from run_compare import W0, KP_P, KP_PI, KI  # one place for the gains
 
 # Categorical slots 1-3 of the dataviz reference palette (validated for colour-blind
 # separation). Each line also has its own dash style and a direct label, so identity
@@ -35,9 +35,9 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
 def controllers(f0):
     return {
-        "P": PController(KP, f0),
-        "PI, no anti-windup": PIController(KP, KI, f0, anti_windup=False),
-        "PI": PIController(KP, KI, f0),
+        "P": PController(KP_P, f0),
+        "PI, no anti-windup": PIController(KP_PI, KI, f0, anti_windup=False),
+        "PI": PIController(KP_PI, KI, f0),
     }
 
 
@@ -92,7 +92,7 @@ def plot(runs, t_shift, window, title, fname, ylim=None):
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     f0 = operating_frequency(W0, RHA, T_REF)
-    print(f"f0 = {f0:.4f} GHz, Kp = {KP} GHz/K, Ki = {KI} GHz/(K*s), PI zero at {KI / KP:.2f} rad/s\n")
+    print(f"f0 = {f0:.4f} GHz, P: Kp = {KP_P} GHz/K, PI: Kp = {KP_PI} GHz/K, Ki = {KI} GHz/(K*s), PI zero at {KI / KP_PI:.2f} rad/s\n")
 
     s1 = {n: run_simulation(c, s1_cold_start()) for n, c in controllers(f0).items()}
     s2 = {n: run_simulation(c, s2_burst(w0=W0, dw=0.2)) for n, c in controllers(f0).items() if n != "PI, no anti-windup"}
