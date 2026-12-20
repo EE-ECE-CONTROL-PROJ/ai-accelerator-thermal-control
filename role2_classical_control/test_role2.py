@@ -145,4 +145,4 @@ def test_retuned_pi_halves_clock_jitter_under_noise():
         return log["f_applied"][log["t"] >= 1500.0].std()
 
     old, new = jitter(0.5, 0.12), jitter(KP_PI, KI)
-    assert 0.4 < new / old < 0.6                      # simulated 0.156 -> 0.078 GHz (mean of 20 seeds)
+    assert 0.4 < new / old < 0.6                      # simulated, seed 400: 0.153 -> 0.076 GHz (20-seed mean: 0.156 -> 0.078)
