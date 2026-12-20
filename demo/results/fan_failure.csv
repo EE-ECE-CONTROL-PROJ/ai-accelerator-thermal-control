@@ -1,3 +1,3 @@
 run,alarm_s,false_alarm,delay_s,Td_at_fault_C,final_Td_C,final_f_GHz,t_over_limit_s
-PI,304.9,False,4.9,75.01,81.16,0.5,nan
-PI + safe mode,304.9,False,4.9,75.01,81.09,0.5,nan
+PI,304.9,False,4.9,75.0,81.16,0.5,nan
+PI + safe mode,304.9,False,4.9,75.0,81.09,0.5,nan

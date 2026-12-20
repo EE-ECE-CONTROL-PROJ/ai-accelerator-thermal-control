@@ -43,10 +43,11 @@ Sami's `reliability.py` (only R_ha(t) changes).
 |---|---|---|---|
 | Fan-failure time | 300 s | Role 5 plan PDF (starter code used 450 s), PROJECT_SPEC §10 Q3 | Role 6 (Sami) |
 | R_ha with a dead fan | 2.2 K/W | Rawi's "severe cooling" case | Role 4 (Rawi) / Role 1 |
-| Sensor noise | 0.3 K | Rawi's level before 500 s | team (noise level not agreed yet) |
+| Sensor noise | 0.3 K | team interim level (D-013), same as Rawi's level before 500 s | agreed (D-013) |
 | "Hard limit" line | 90 °C | plan PDF; T_max is still TBD in PROJECT_SPEC §7 | team |
 
 **Limits.** One seed; Role 6's `reliability.py` has the 20-seed statistics (severe cooling at 600 s).
 Our plant has no leakage term, so there is no thermal runaway (the plan PDF's "wow moment" needs
-Role 1's leakage model). The PI chatter before the fault is the known noise issue; Wasem plans a
-Kp/Ki retune once the team agrees on a noise level, and this scene will pick it up automatically.
+Role 1's leakage model). PI uses Wasem's retune for the 0.3 K noise (Kp = 0.25, Ki = 0.06, D-014, PR 34),
+read from Role 6's `benchmark.setups()`; the clock still jitters with the noise before the fault
+(about 0.8–1.3 GHz), but less than with the old gains.

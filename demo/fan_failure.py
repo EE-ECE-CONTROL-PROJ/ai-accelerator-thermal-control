@@ -54,7 +54,7 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 # ---- Scenario numbers (ASSUMPTIONS, to be confirmed by Role 6, see PROJECT_SPEC §10 Q3) ----
 FAN_FAIL_S = 300.0   # [s] fan dies; Role 5 plan PDF. The old starter scenarios.py used 450 s.
 RHA_DEAD = 2.2       # [K/W] heatsink-to-air with a dead fan; Rawi's "severe cooling" case
-NOISE_STD = 0.3      # [K] sensor noise; Rawi's level before 500 s. Team noise level not agreed yet.
+NOISE_STD = 0.3      # [K] sensor noise; team interim level (D-013), same as Rawi's level before 500 s.
 SEED = 400           # first of Rawi's seeds (role4_fault_detection/PI_VALIDATION.md)
 T_END = 1500.0       # [s] long enough to see the die approach its new steady state (S1 alone stops at 800 s)
 T_LIMIT = 90.0       # [°C] "real chips have a hard limit around 90 °C" (plan PDF); T_max still TBD
