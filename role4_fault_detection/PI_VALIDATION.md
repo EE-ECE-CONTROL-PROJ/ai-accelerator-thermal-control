@@ -1,5 +1,10 @@
 # Role 4 PI validation
 
+This is the historical PI configuration (Kp=0.5, Ki=0.12). For the D-014
+retuned PI and the detector-selection comparison, see
+[PI_DETECTOR_REVIEW.md](PI_DETECTOR_REVIEW.md). The original runner and table
+below are preserved for reproducibility.
+
 The adaptive mean detector detected all 100 injected faults, with zero early alarms. Zero of 20 healthy runs raised an alarm. Each run lasted 800 simulated seconds. The counts describe these seeds and scenarios.
 
 | Scenario | Fault onset (s) | Runs with false alarms | Detected | Median delay (s) | Longest delay (s) | Highest die temperature through alarm (°C) |

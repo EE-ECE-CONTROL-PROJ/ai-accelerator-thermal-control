@@ -1,0 +1,26 @@
+{
+  "base_sha": "96c473761febb871571289d4d6cb1f252f9b1d3e",
+  "candidate_sha": "8bb60f59bf330bd112806e493c190bd19d2959a7",
+  "pi": {
+    "Kp": 0.25,
+    "Ki": 0.06,
+    "f0": 1.14564392373896
+  },
+  "case": {
+    "name": "healthy_holdout",
+    "kind": "healthy",
+    "onset": null,
+    "bias": 0.0,
+    "profile": "nominal",
+    "noise": "step",
+    "offset": 0.0,
+    "duration": 800.0,
+    "seed_start": 15000
+  },
+  "runs": 200,
+  "thresholds": "frozen; supplemental validation after seed 14004 alarm",
+  "packages": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  }
+}
