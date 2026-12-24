@@ -1,0 +1,3 @@
+case,pi,detector,runs,false_alarms,hits,misses,quiet,median_delay_s,max_delay_s,peak_to_alarm_C
+healthy_holdout,current,adaptive_mean,200,0,0,0,200,,,
+healthy_holdout,current,model_assisted_hybrid,200,0,0,0,200,,,
