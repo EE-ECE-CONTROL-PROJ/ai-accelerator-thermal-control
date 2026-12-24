@@ -47,7 +47,8 @@ def classify(t, alarm, Td, onset):
 
 
 def run_case(name, case, onset, seed, setup=None):
-    """One run. `setup` = (controller, observer or None) overrides setups()[name]."""
+    """One run. `setup` = (controller, observer or None) overrides setups()[name];
+    `name` is then only a label and is not used."""
     scenario = s1_cold_start()
     sensor = NoiseStepSensor()
     if case == "bias":
