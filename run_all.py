@@ -90,6 +90,10 @@ STEPS = (
          ("-m", "role6_validation.reliability"), ".",
          ("role6_validation/results/reliability.csv",), slow=True,
          note="also reproduces role4_fault_detection/validate_pi.py (PI row)"),
+    Step("11", "fan-failure demo scene", "Role 5",
+         ("-m", "demo.fan_failure"), ".",
+         ("demo/results/fan_failure.png", "demo/results/fan_failure.csv"),
+         note="final-demo scene 5; uses Roles 2, 3, 4 and 6 code unchanged"),
 )
 
 # Files and folders that the scripts never need; left out of the temporary copy.

@@ -23,3 +23,6 @@ Thumbs.db
 
 # Built by `python run_all.py` (PROJECT_SPEC §8); never committed
 figures/
+
+# Demo playback GIF (python -m demo.fan_failure --gif), large; share it outside git
+demo/results/*.gif
